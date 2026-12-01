@@ -29,7 +29,10 @@ export const actions = {
 				forwardedAccountingDate: str('forwardedAccountingDate'),
 				saleInvoiceNumber: str('saleInvoiceNumber'),
 				amount,
-				dueDate: str('dueDate')
+				dueDate: str('dueDate'),
+				billingTrucker: fd.get('billingTrucker') === 'on',
+				feedsLabor: fd.get('feedsLabor') === 'on',
+				remarks: str('remarks') ?? ''
 			});
 			return { success: true };
 		} catch (e) {

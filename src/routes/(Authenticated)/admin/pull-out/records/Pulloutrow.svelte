@@ -71,8 +71,8 @@
 		{:else}
 			<div class="flex flex-col items-end">
 				<span class="font-semibold text-gray-900">
-					{row.remainingQty}
-					<span class="text-xs font-normal text-gray-500">/ {row.qtyNum} bags</span>
+					{Math.round(row.remainingQty)}
+					<span class="text-xs font-normal text-gray-500">/ {Math.round(row.qtyNum)} bags</span>
 				</span>
 				{#if row.dispatchedQty > 0}
 					<span class="text-[10px] text-amber-700">{row.dispatchedQty} already dispatched</span>

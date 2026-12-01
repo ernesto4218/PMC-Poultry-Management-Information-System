@@ -24,13 +24,13 @@ export type ActiveTrip = {
 	items: TrackedLoadLine[];
 };
 
-// Trips that are not on the road (not started, finished, or cancelled).
+// Trips that are not  (not started, finished, or cancelled).
 const INACTIVE_STATUSES = ['cancelled', 'draft', 'completed', 'delivered'];
 
 // ── public API ─────────────────────────────────────────────────────────────
 
 /**
- * Trips whose trucks are currently on the road, with their driver and load lines.
+ * Trips whose trucks are currently , with their driver and load lines.
  * Used to decide which trucks appear on the live tracking map.
  */
 export async function listActiveTrips(): Promise<ActiveTrip[]> {

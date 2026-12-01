@@ -351,9 +351,9 @@
 							{#each g.rows as r (r.name)}
 								<tr>
 									<td class="{cellText} pl-3">{r.name}</td>
-									<td class="{cellText} text-right">{formatNumber(r.qty)}</td>
+									<td class="{cellText} text-right">{Math.round(r.qty)}</td>
 									<td class="{cellText} text-right">{formatCurrency(r.amount)}</td>
-									<td class="{cellText} text-right">{bagsText(r.bags)}</td>
+									<td class="{cellText} text-right">{Math.round(r.bags)}</td>
 									<td class={cellText}></td>
 								</tr>
 							{/each}
@@ -361,9 +361,9 @@
 							{#if g.rows.length > 1}
 								<tr>
 									<td class="{subRow} pl-3">Total {g.label}</td>
-									<td class="{subRow} text-right tabular-nums">{formatNumber(g.qty)}</td>
+									<td class="{subRow} text-right tabular-nums">{Math.round(g.qty)}</td>
 									<td class="{subRow} text-right tabular-nums">{formatCurrency(g.amount)}</td>
-									<td class="{subRow} text-right tabular-nums">{bagsText(g.bags)}</td>
+									<td class="{subRow} text-right tabular-nums">{Math.round(g.bags)}</td>
 									<td class="{subRow} text-right tabular-nums">{formatPerChick(g.perChick)}</td>
 								</tr>
 							{/if}
@@ -374,13 +374,13 @@
 						<tr>
 							<td class="{subRow} bg-amber-100 uppercase">Total feeds cost</td>
 							<td class="{subRow} bg-amber-100 text-right tabular-nums">
-								{formatNumber(snapshot.feeds.qty)}
+								{Math.round(snapshot.feeds.qty)}
 							</td>
 							<td class="{subRow} bg-amber-100 text-right tabular-nums">
 								{formatCurrency(snapshot.feeds.amount)}
 							</td>
 							<td class="{subRow} bg-amber-100 text-right tabular-nums">
-								{bagsText(snapshot.feeds.bags)}
+								{Math.round(snapshot.feeds.bags)}
 							</td>
 							<td class="{subRow} bg-amber-100 text-right tabular-nums">
 								{formatPerChick(snapshot.feeds.perChick)}

@@ -10,7 +10,8 @@ import {
 	json,
 	decimal,
 	tinyint,
-	text
+	text,
+	boolean
 } from 'drizzle-orm/mysql-core';
 
 import type {
@@ -639,6 +640,7 @@ export const truck = mysqlTable(
 		driverId: varchar('driver_id', { length: 36 }).references(() => driver.id, {
 			onDelete: 'set null'
 		}),
+		trucker: varchar('trucker', { length: 150 }).notNull().default(''),
 		notes: varchar('notes', { length: 500 }).notNull().default(''),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
@@ -646,7 +648,8 @@ export const truck = mysqlTable(
 	(t) => [
 		uniqueIndex('truck_plate_unique').on(t.plateNumber),
 		index('truck_driver_idx').on(t.driverId),
-		index('truck_status_idx').on(t.status)
+		index('truck_status_idx').on(t.status),
+		index('truck_trucker_idx').on(t.trucker)
 	]
 );
 
@@ -733,6 +736,10 @@ export const dispatch = mysqlTable(
 		saleInvoiceNumber: varchar('sale_invoice_number', { length: 60 }),
 		amount: decimal('amount', { precision: 14, scale: 2, mode: 'number' }),
 		dueDate: date('due_date', { mode: 'string' }),
+		billingTrucker: boolean('billing_trucker').notNull().default(false),
+		feedsLabor: boolean('feeds_labor').notNull().default(false),
+		remarks: varchar('remarks', { length: 500 }).notNull().default(''),
+		trucker: text('trucker'),
 		createdBy: varchar('created_by', { length: 36 }),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()

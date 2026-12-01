@@ -4,8 +4,9 @@
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
-	import { TruckIcon, ReceiptIcon } from '@lucide/svelte';
+	import { TruckIcon, ReceiptIcon, MessageSquareTextIcon } from '@lucide/svelte';
 	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import { toast } from 'svelte-sonner';
 
 	let {
 		open = $bindable(false),
@@ -22,6 +23,9 @@
 	let saleInvoiceNumber = $state('');
 	let amount = $state('');
 	let dueDate = $state('');
+	let billingTrucker = $state(false);
+	let feedsLabor = $state(false);
+	let remarks = $state('');
 
 	let saving = $state(false);
 	let submitError = $state('');
@@ -36,6 +40,9 @@
 		saleInvoiceNumber = trip.saleInvoiceNumber ?? '';
 		amount = trip.amount === null ? '' : String(trip.amount);
 		dueDate = toDateInput(trip.dueDate);
+		billingTrucker = trip.billingTrucker;
+		feedsLabor = trip.feedsLabor;
+		remarks = trip.remarks ?? '';
 		submitError = '';
 	});
 
@@ -44,11 +51,18 @@
 
 	const inputCls = 'focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-0';
 
+	/** Accepts 'YYYY-MM-DD', an ISO string, or a Date and returns what <input type="date"> needs. */
 	function toDateInput(v: unknown): string {
 		if (!v) return '';
 		if (v instanceof Date) return Number.isNaN(v.getTime()) ? '' : v.toISOString().slice(0, 10);
 		return String(v).slice(0, 10);
 	}
+
+	$effect(() => {
+		if (submitError) {
+			toast.error(submitError);
+		}
+	});
 </script>
 
 <Dialog.Root bind:open>
@@ -72,7 +86,7 @@
 				submitError = '';
 				return async ({ result, update }) => {
 					saving = false;
-					if (result.type === 'success') {
+					if (result.type === 'success' || result.type === 'redirect') {
 						open = false;
 						await update();
 					} else if (result.type === 'failure') {
@@ -190,14 +204,63 @@
 				</div>
 			</div>
 
-			{#if submitError}
-				<div
-					role="alert"
-					class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+			<!-- REMARKS -->
+			<div class="flex items-center gap-2 border-b border-gray-100 pt-2 pb-2">
+				<MessageSquareTextIcon class="h-4 w-4 text-red-700" />
+				<h3 class="text-sm font-semibold text-gray-900">Remarks</h3>
+			</div>
+
+			<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+				<label
+					class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors {billingTrucker
+						? 'border-red-200 bg-red-50/60'
+						: 'border-gray-200 hover:bg-stone-50'}"
 				>
-					{submitError}
+					<input
+						type="checkbox"
+						name="billingTrucker"
+						bind:checked={billingTrucker}
+						class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 accent-red-700"
+					/>
+					<span>
+						<span class="block text-sm font-semibold text-gray-900">Billing trucker</span>
+						<span class="block text-xs text-gray-500">Trucker has been billed for this trip.</span>
+					</span>
+				</label>
+
+				<label
+					class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors {feedsLabor
+						? 'border-red-200 bg-red-50/60'
+						: 'border-gray-200 hover:bg-stone-50'}"
+				>
+					<input
+						type="checkbox"
+						name="feedsLabor"
+						bind:checked={feedsLabor}
+						class="mt-0.5 h-4 w-4 shrink-0 cursor-pointer rounded border-gray-300 accent-red-700"
+					/>
+					<span>
+						<span class="block text-sm font-semibold text-gray-900">Feeds labor</span>
+						<span class="block text-xs text-gray-500">Feeds labor has been settled.</span>
+					</span>
+				</label>
+			</div>
+
+			<div class="space-y-2">
+				<div class="flex items-center justify-between">
+					<Label for="remarks">Remarks</Label>
+					<span class="font-mono text-[11px] text-gray-400">{remarks.length}/500</span>
 				</div>
-			{/if}
+				<textarea
+					id="remarks"
+					name="remarks"
+					bind:value={remarks}
+					maxlength={500}
+					rows={3}
+					placeholder="Anything worth noting about this delivery or billing…"
+					class="w-full resize-none rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none placeholder:text-muted-foreground {inputCls}"
+				></textarea>
+			</div>
 
 			<Dialog.Footer class="flex justify-end gap-2 border-t border-gray-100 pt-4">
 				<Dialog.Close

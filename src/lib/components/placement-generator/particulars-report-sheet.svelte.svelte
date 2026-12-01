@@ -389,7 +389,7 @@
 								<td class="{cellText} pl-3">{r.name}</td>
 								<td class="{cellText} text-right">{formatNumber(r.qty)}</td>
 								<td class="{cellText} text-right">{formatCurrency(r.amount)}</td>
-								<td class="{cellText} text-right">{bagsAllocation(r.qty)}</td>
+								<td class="{cellText} text-right">{Math.round(r.qty)}</td>
 								<td class={cellText}></td>
 							</tr>
 						{/each}
@@ -398,7 +398,7 @@
 							<tr>
 								<td class="{subRow} pl-3">Total {g.label}</td>
 								<td class="{subRow} text-right tabular-nums">{formatNumber(g.qty)}</td>
-								<td class="{subRow} text-right tabular-nums">{formatCurrency(g.amount)}</td>
+								<td class="{subRow} text-right tabular-nums">{Math.round(g.amount)}</td>
 								<td class="{subRow} text-right tabular-nums">{bagsAllocation(g.qty)}</td>
 								<td class="{subRow} text-right tabular-nums">{groupPerChick(g)}</td>
 							</tr>

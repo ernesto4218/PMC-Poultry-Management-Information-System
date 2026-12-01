@@ -14,12 +14,15 @@
 		truck = null,
 		trucks,
 		drivers,
+		truckerNames = [],
 		onsave
 	}: {
 		open?: boolean;
 		truck?: Truck | null;
 		trucks: Truck[];
 		drivers: Driver[];
+		/** Existing trucker names, offered as suggestions while typing. */
+		truckerNames?: string[];
 		onsave: (truck: Truck) => void | Promise<void>;
 	} = $props();
 
@@ -61,6 +64,7 @@
 				id: truck?.id ?? crypto.randomUUID(),
 				...form,
 				plateNumber: form.plateNumber.trim(),
+				trucker: (form.trucker ?? '').trim(),
 				notes: form.notes.trim(),
 				driverId: form.driverId || null
 			});
@@ -134,6 +138,25 @@
 						</Select.Content>
 					</Select.Root>
 				</div>
+			</div>
+
+			<div class="space-y-2">
+				<Label for="trucker">Trucker</Label>
+				<Input
+					id="trucker"
+					bind:value={form.trucker}
+					list="trucker-names"
+					maxlength={150}
+					autocomplete="off"
+					placeholder="e.g. Santos Trucking"
+					class={inputCls}
+				/>
+				<datalist id="trucker-names">
+					{#each truckerNames as name (name)}
+						<option value={name}></option>
+					{/each}
+				</datalist>
+				<p class="text-xs text-gray-500">Who operates this truck. Type a new name to add one.</p>
 			</div>
 
 			<div class="space-y-2">

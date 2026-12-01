@@ -24,8 +24,8 @@
 
 	// Bags allocation = total qty / (volume / 1000), rounded to 1 decimal
 	const bagsAllocation = (qty: number) => {
-		const value = volume > 0 ? round1(qty / (volume / 1000)) : 0;
-		return value.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+		const value = volume > 0 ? Math.round(qty / (volume / 1000)) : 0;
+		return value.toLocaleString('en-US');
 	};
 
 	const isStarterOrGrower = (g: any) => {
@@ -98,7 +98,7 @@
 								</Table.Cell>
 
 								<Table.Cell class="{tdBase} text-right font-mono tabular-nums">
-									{formatNumber(r.qty)}
+									{Math.round(r.qty)}
 								</Table.Cell>
 
 								<Table.Cell class="{tdBase} text-right font-mono tabular-nums">
@@ -123,7 +123,7 @@
 								<Table.Cell
 									class="{tdBase} bg-stone-100 text-right font-mono font-semibold tabular-nums"
 								>
-									{formatNumber(g.qty)}
+									{Math.round(g.qty)}
 								</Table.Cell>
 
 								<Table.Cell
@@ -147,7 +147,7 @@
 						<Table.Cell class="{tfBase} uppercase">Total feeds cost</Table.Cell>
 
 						<Table.Cell class="{tfBase} text-right font-mono tabular-nums">
-							{formatNumber(feeds.qty)}
+							{Math.round(feeds.qty)}
 						</Table.Cell>
 
 						<Table.Cell class="{tfBase} text-right font-mono tabular-nums">

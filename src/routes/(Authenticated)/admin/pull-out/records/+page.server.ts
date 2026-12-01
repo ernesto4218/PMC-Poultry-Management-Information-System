@@ -10,31 +10,38 @@ import { FeedStockService } from '#lib/services/feed-stock.services.ts';
 import { fail } from '@sveltejs/kit';
 import { buildPullouts } from './build-pullouts.ts';
 import { FeedSupplierService } from '#lib/services/feedSuppliers.services.ts';
+import {
+	DispatchConflictError,
+	listAvailableTrucks,
+	listTruckerNames
+} from '#lib/services/trucks.services.ts';
 
 export type { PullOutRow } from './types.ts';
 
 export const load = async () => {
-	const [reports, dispatched, stockByName, trucks, drivers, suppliers, supplierStocks] =
+	const [reports, dispatched, stockByName, drivers, suppliers, supplierStocks, truckerNames] =
 		await Promise.all([
 			BudgetReportService.list({ limit: 5000, includeVoid: false }),
 			getDispatchedQuantities(),
 			getWarehouseStockByName(),
-			listActiveTrucks(),
 			listActiveDrivers(),
 			FeedStockService.getSuppliersLookup(),
-			FeedSupplierService.getSuppliersWithProductStocks()
+			FeedSupplierService.getSuppliersWithProductStocks(),
+			listTruckerNames()
 		]);
 
 	const documents = await BudgetReportService.getManyByDocumentIds(
 		reports.map((r) => r.documentId)
 	);
 
+	console.log('Drivers, ', drivers);
 	return {
 		pullouts: buildPullouts(reports, documents, dispatched, stockByName),
-		trucks,
+		trucks: await listAvailableTrucks(),
 		drivers,
 		suppliers,
-		supplierStocks
+		supplierStocks,
+		truckerNames
 	};
 };
 
@@ -66,11 +73,20 @@ export const actions = {
 				driverId: String(body.driverId ?? ''),
 				dispatchDate: String(body.dispatchDate ?? ''),
 				notes: String(body.notes ?? ''),
+				// Only true when the dispatcher ticked the "dispatch anyway" confirmation.
+				allowOverlap: body.allowOverlap === true,
 				items
 			});
+
 			// @ts-ignore – optional session user
 			return { success: true, ...result, createdBy: locals?.user?.id ?? null };
 		} catch (err) {
+			// The truck or driver is still on an unfinished trip: send the details back
+			// so the form can ask the dispatcher to confirm.
+			if (err instanceof DispatchConflictError) {
+				//@ts-ignore
+				return fail(409, { error: err.message, conflicts: err.conflicts });
+			}
 			return fail(400, { error: (err as Error).message });
 		}
 	}

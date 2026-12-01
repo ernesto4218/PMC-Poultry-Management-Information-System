@@ -12,6 +12,7 @@ import {
 } from '#lib/server/db/schema.ts';
 import { normalizeFeedName, matchFeedKey } from '#lib/feed-match.ts';
 import { db } from '../server/db';
+import { DispatchConflictError, findDispatchConflicts } from './trucks.services';
 
 // ── types ──────────────────────────────────────────────────────────────────
 
@@ -35,8 +36,10 @@ export type CreateDispatchInput = {
 	driverId: string;
 	dispatchDate: string; // YYYY-MM-DD
 	notes?: string;
+	trucker?: string;
 	status?: 'draft' | 'dispatched';
 	items: CreateDispatchItem[];
+	allowOverlap?: boolean;
 };
 
 export type TrackedLoadItem = {
@@ -69,6 +72,7 @@ export type TrackedDispatch = {
 	truckCapacityActual: number;
 	driverId: string;
 	driverName: string;
+	trucker: string;
 	driverPhone: string | null;
 	items: TrackedLoadItem[];
 	arrivalDate: string | null;
@@ -78,11 +82,29 @@ export type TrackedDispatch = {
 	saleInvoiceNumber: string | null;
 	amount: number | null;
 	dueDate: string | null;
+	billingTrucker: boolean;
+	feedsLabor: boolean;
+	remarks: string;
+};
+
+export type UpdateDispatchDeliveryInput = {
+	dispatchId: string;
+	arrivalDate: string | null;
+	supplierDrNumber: string | null;
+	drReceivedDate: string | null;
+	forwardedAccountingDate: string | null;
+	saleInvoiceNumber: string | null;
+	amount: number | null;
+	dueDate: string | null;
+	billingTrucker?: boolean;
+	feedsLabor?: boolean;
+	remarks?: string | null;
 };
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
 const keyOf = (documentId: string, rowIndex: number) => `${documentId}::${rowIndex}`;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function generateTripCode(): Promise<string> {
 	const now = new Date();
@@ -103,6 +125,8 @@ async function generateTripCode(): Promise<string> {
 	}
 	throw new Error('Could not allocate a unique trip code');
 }
+
+// ── public API ─────────────────────────────────────────────────────────────
 
 /** Sum of loaded bags per (documentId::rowIndex), excluding cancelled trips. */
 export async function getDispatchedQuantities(): Promise<DispatchedMap> {
@@ -175,7 +199,7 @@ export async function createDispatch(input: CreateDispatchInput) {
 	if (!input.items?.length) throw new Error('No items selected for dispatch');
 	if (!input.truckId) throw new Error('Truck is required');
 	if (!input.driverId) throw new Error('Driver is required');
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dispatchDate)) throw new Error('Invalid dispatch date');
+	if (!DATE_RE.test(input.dispatchDate)) throw new Error('Invalid dispatch date');
 	if (input.items.some((i) => !Number.isInteger(i.loadedQty) || i.loadedQty <= 0)) {
 		throw new Error('Every loaded quantity must be a whole number greater than zero');
 	}
@@ -185,9 +209,26 @@ export async function createDispatch(input: CreateDispatchInput) {
 
 	const capacity = truckRow.capacity > 0 ? truckRow.capacity : 560;
 	const tripCode = await generateTripCode();
+	const trucker = (input.trucker ?? truckRow.trucker ?? '').trim().slice(0, 150);
 	const dispatchId = randomUUID();
 	const totalBags = input.items.reduce((s, i) => s + i.loadedQty, 0);
 	const isDraft = input.status === 'draft';
+
+	if (!isDraft && truckRow.status !== 'Active') {
+		throw new Error(
+			`Truck ${truckRow.plateNumber} is ${truckRow.status}, so it can't be dispatched.`
+		);
+	}
+
+	if (!isDraft && !input.allowOverlap) {
+		const conflicts = await findDispatchConflicts({
+			truckId: input.truckId,
+			driverId: input.driverId
+		});
+		if (conflicts.truckTrips.length || conflicts.driverTrips.length) {
+			throw new DispatchConflictError(conflicts);
+		}
+	}
 
 	// ── Resolve each item to a warehouse product (explicit selection first) ──
 	const products = await db
@@ -370,6 +411,7 @@ export async function createDispatch(input: CreateDispatchInput) {
 			tripCode,
 			truckId: input.truckId,
 			driverId: input.driverId,
+			trucker,
 			dispatchDate: input.dispatchDate,
 			truckCapacity: capacity,
 			totalBags,
@@ -428,6 +470,7 @@ export async function createDispatch(input: CreateDispatchInput) {
 	});
 }
 
+/** All non-cancelled dispatches with their truck, driver and loaded items, newest first. */
 export async function listTrackedDispatches(): Promise<TrackedDispatch[]> {
 	const dispatches = await db
 		.select({
@@ -441,6 +484,7 @@ export async function listTrackedDispatches(): Promise<TrackedDispatch[]> {
 			truckId: dispatch.truckId,
 			plateNumber: truck.plateNumber,
 			truckCapacityActual: truck.capacity,
+			trucker: dispatch.trucker,
 			driverId: dispatch.driverId,
 			driverName: driver.name,
 			driverPhone: driver.phone,
@@ -450,7 +494,10 @@ export async function listTrackedDispatches(): Promise<TrackedDispatch[]> {
 			forwardedAccountingDate: dispatch.forwardedAccountingDate,
 			saleInvoiceNumber: dispatch.saleInvoiceNumber,
 			amount: dispatch.amount,
-			dueDate: dispatch.dueDate
+			dueDate: dispatch.dueDate,
+			billingTrucker: dispatch.billingTrucker,
+			feedsLabor: dispatch.feedsLabor,
+			remarks: dispatch.remarks
 		})
 		.from(dispatch)
 		.leftJoin(truck, eq(dispatch.truckId, truck.id))
@@ -520,6 +567,7 @@ export async function listTrackedDispatches(): Promise<TrackedDispatch[]> {
 		totalBags: d.totalBags,
 		truckCapacity: d.truckCapacity || d.truckCapacityActual || 560,
 		notes: d.notes ?? '',
+		trucker: d.trucker ?? '',
 		truckId: d.truckId,
 		plateNumber: d.plateNumber ?? 'Unassigned Truck',
 		truckCapacityActual: d.truckCapacityActual ?? 560,
@@ -533,24 +581,14 @@ export async function listTrackedDispatches(): Promise<TrackedDispatch[]> {
 		forwardedAccountingDate: d.forwardedAccountingDate ?? null,
 		saleInvoiceNumber: d.saleInvoiceNumber ?? null,
 		amount: d.amount ?? null,
-		dueDate: d.dueDate ?? null
+		dueDate: d.dueDate ?? null,
+		billingTrucker: d.billingTrucker ?? false,
+		feedsLabor: d.feedsLabor ?? false,
+		remarks: d.remarks ?? ''
 	}));
 }
 
-export type UpdateDispatchDeliveryInput = {
-	dispatchId: string;
-	arrivalDate: string | null;
-	supplierDrNumber: string | null;
-	drReceivedDate: string | null;
-	forwardedAccountingDate: string | null;
-	saleInvoiceNumber: string | null;
-	amount: number | null;
-	dueDate: string | null;
-};
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/** Saves arrival / DR / accounting / invoice details on a trip. */
+/** Saves arrival / DR / accounting / invoice / remarks details on a trip. */
 export async function updateDispatchDelivery(input: UpdateDispatchDeliveryInput) {
 	const dates: [string, string | null][] = [
 		['arrival date', input.arrivalDate],
@@ -585,6 +623,9 @@ export async function updateDispatchDelivery(input: UpdateDispatchDeliveryInput)
 			saleInvoiceNumber: input.saleInvoiceNumber?.slice(0, 60) ?? null,
 			amount: input.amount,
 			dueDate: input.dueDate,
+			billingTrucker: input.billingTrucker ?? false,
+			feedsLabor: input.feedsLabor ?? false,
+			remarks: (input.remarks ?? '').trim().slice(0, 500),
 			// Once the truck has arrived, the trip counts as delivered.
 			status: row.status === 'dispatched' && input.arrivalDate ? 'delivered' : row.status
 		})

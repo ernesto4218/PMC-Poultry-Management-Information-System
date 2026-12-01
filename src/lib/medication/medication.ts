@@ -308,8 +308,8 @@ export function buildSummary(
 		const entered = qty[med.id];
 		const effectiveQty =
 			entered !== undefined && entered !== ''
-				? roundTo(toNum(entered), 1) // 15.678 -> 15.7 (not 20)
-				: ceilTo(kls, 1); // 0.05 -> 0.1, 15.1 -> 15.1
+				? Math.round(toNum(entered)) // whole number, no decimals
+				: Math.ceil(Math.round(kls * 1000) / 1000); // round up to whole kg
 
 		const unitPrice = roundTo(toNum(price[med.id]), 2);
 		const amount = roundTo(effectiveQty * unitPrice, 2);

@@ -1,6 +1,7 @@
 import { toast } from 'svelte-sonner';
 import type { SubmitFunction } from '$app/forms';
 import type { DateWindow, PullOutRow, SortKey, SortValue, StoreData } from './types.ts';
+import type { DispatchConflicts } from '#lib/services/trucks.services.ts';
 import { dayKey, matchesWindow, summarize } from './utils.ts';
 
 export const DEFAULT_CAPACITY = 560;
@@ -51,8 +52,6 @@ function feedRank(feedName: string | undefined | null): number {
  * Create once in +page.svelte: `new PulloutStore(() => data, () => suppliers)`.
  */
 export class PulloutStore {
-	// Needs an initial value so TypeScript allows the $derived fields below to reference it;
-	// the constructor swaps in the real getter before anything is read.
 	#data: () => StoreData = () => ({ pullouts: [], trucks: [], drivers: [] });
 	#suppliers: () => Supplier[] = () => [];
 
@@ -68,6 +67,9 @@ export class PulloutStore {
 	drivers = $derived(this.#data().drivers ?? []);
 	suppliers = $derived(this.#suppliers() ?? []);
 	rowsById = $derived(new Map(this.rows.map((r) => [r.id, r])));
+
+	/** Suggestion list for the drawer's trucker field. */
+	truckerSuggestions = $derived(this.#data().truckerNames ?? []);
 
 	stockOptions = $derived.by<WarehouseStockOption[]>(() =>
 		this.suppliers
@@ -102,7 +104,6 @@ export class PulloutStore {
 	sortKey = $derived(this.sortValue.split('-')[0] as SortKey);
 	sortDir = $derived(this.sortValue.endsWith('asc') ? 'asc' : 'desc');
 
-	/** Changes whenever the result set changes — used to reset to page 1. */
 	filterKey = $derived(
 		[
 			this.search,
@@ -156,7 +157,6 @@ export class PulloutStore {
 			date: (a, b) => {
 				const dateDiff = (a.dateKey || '9999').localeCompare(b.dateKey || '9999');
 				if (dateDiff !== 0) return dateDiff * dir;
-				// Same date: always Booster -> Starter -> Grower
 				return feedRank(a.feedName) - feedRank(b.feedName);
 			},
 			farm: (a, b) => {
@@ -207,12 +207,21 @@ export class PulloutStore {
 	stockSelections = $state<Record<string, string>>({});
 	drawerOpen = $state(false);
 	submitting = $state(false);
+	conflicts = $state<DispatchConflicts | null>(null);
+	confirmed = $state(false);
 	form = $state({
 		truckId: '',
 		driverId: '',
 		dispatchDate: dayKey(new Date()),
-		notes: ''
+		notes: '',
+		/** Editable per-trip trucker; defaults from the selected truck. */
+		trucker: ''
 	});
+
+	clearConflict = () => {
+		this.conflicts = null;
+		this.confirmed = false;
+	};
 
 	selectedStockFor = (rowId: string): WarehouseStockOption | undefined => {
 		const chosenId = this.stockSelections[rowId];
@@ -256,6 +265,7 @@ export class PulloutStore {
 
 	payload = $derived({
 		...this.form,
+		allowOverlap: this.confirmed,
 		items: this.selectedRows
 			.map((r) => {
 				const stock = this.selectedStockFor(r.id);
@@ -308,7 +318,6 @@ export class PulloutStore {
 		this.stockSelections = {};
 	};
 
-	/** Earliest-due first, grouped by farm, capped by warehouse stock, up to truck capacity. */
 	autoSuggest = () => {
 		const cap = DEFAULT_CAPACITY;
 		const picked = new Set<string>();
@@ -339,13 +348,41 @@ export class PulloutStore {
 		this.loadQtys = qtys;
 	};
 
+	/** Sets the truck, defaults the trucker, and defaults the driver to the truck's driver. */
+	setTruck = (truckId: string) => {
+		this.form.truckId = truckId;
+		const t = this.trucks.find((x) => x.id === truckId);
+		this.form.trucker = t?.trucker ?? '';
+
+		// Default the driver to the truck's assigned driver, falling back to the first active one.
+		const truckDriver =
+			t?.driverId && this.drivers.some((d) => d.id === t.driverId) ? t.driverId : null;
+		this.form.driverId = truckDriver ?? this.drivers[0]?.id ?? '';
+
+		this.clearConflict();
+	};
+
 	openDrawer = () => {
 		if (this.selectedCount === 0) return;
-		const first = this.trucks[0];
-		if (!this.form.truckId && first) {
-			this.form.truckId = first.id;
-			this.form.driverId = first.driverId ?? this.drivers[0]?.id ?? '';
+		this.clearConflict();
+
+		// Pick a valid truck.
+		if (!this.trucks.some((t) => t.id === this.form.truckId)) {
+			this.form.truckId = this.trucks[0]?.id ?? '';
 		}
+
+		// If no valid driver is chosen, default one from the truck.
+		if (!this.form.driverId || !this.drivers.some((d) => d.id === this.form.driverId)) {
+			const t = this.trucks.find((x) => x.id === this.form.truckId);
+			const truckDriver =
+				t?.driverId && this.drivers.some((d) => d.id === t.driverId) ? t.driverId : null;
+			this.form.driverId = truckDriver ?? this.drivers[0]?.id ?? '';
+		}
+
+		// Reset trucker to the selected truck's default each time the drawer opens.
+		const t = this.trucks.find((x) => x.id === this.form.truckId);
+		this.form.trucker = t?.trucker ?? '';
+
 		this.drawerOpen = true;
 	};
 
@@ -355,14 +392,19 @@ export class PulloutStore {
 
 	enhanceDispatch: SubmitFunction = () => {
 		this.submitting = true;
+		this.conflicts = null;
 		return async ({ result, update }) => {
 			this.submitting = false;
 			if (result.type === 'success' && result.data?.success) {
 				toast.success(`Trip ${result.data.tripCode} dispatched · ${result.data.totalBags} bags`);
 				this.drawerOpen = false;
+				this.clearConflict();
 				this.clearSelection();
 				this.form.notes = '';
 				await update();
+			} else if (result.type === 'failure' && (result.data as any)?.code === 'CONFLICT') {
+				this.conflicts = (result.data as any).conflicts as DispatchConflicts;
+				this.confirmed = false;
 			} else {
 				const msg = result.type === 'failure' ? (result.data?.error as string) : undefined;
 				toast.error(msg ?? 'Dispatch failed');

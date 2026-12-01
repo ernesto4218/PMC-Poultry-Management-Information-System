@@ -10,6 +10,7 @@ export type Truck = {
 	notes: string;
 	createdAt?: string | Date;
 	updatedAt?: string | Date;
+	trucker: string;
 };
 
 export type TruckForm = {
@@ -18,6 +19,7 @@ export type TruckForm = {
 	status: TruckStatus;
 	driverId: string;
 	notes: string;
+	trucker: string;
 };
 
 export function emptyTruckForm(): TruckForm {
@@ -26,7 +28,8 @@ export function emptyTruckForm(): TruckForm {
 		capacity: 0,
 		status: 'Active',
 		driverId: '',
-		notes: ''
+		notes: '',
+		trucker: ''
 	};
 }
 
@@ -36,6 +39,7 @@ export function truckToForm(t: Truck): TruckForm {
 		capacity: t.capacity,
 		status: t.status,
 		driverId: t.driverId ?? '',
-		notes: t.notes
+		notes: t.notes,
+		trucker: t.trucker ?? ''
 	};
 }

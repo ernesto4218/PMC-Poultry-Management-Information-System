@@ -31,7 +31,14 @@ export type PullOutRow = {
 };
 export type Supplier = { id: string; name: string };
 
-export type Truck = { id: string; plateNumber: string; capacity: number; driverId?: string | null };
+export type Truck = {
+	id: string;
+	plateNumber: string;
+	capacity: number;
+	driverId?: string | null;
+	/** Who operates the truck. Optional: older rows have '' and some objects omit it. */
+	trucker?: string;
+};
 export type Driver = { id: string; name: string };
 
 export type StoreData = {
@@ -39,6 +46,7 @@ export type StoreData = {
 	trucks: Truck[];
 	drivers: Driver[];
 	suppliers?: Supplier[];
+	truckerNames?: string[];
 };
 export type SortKey = 'date' | 'farm' | 'feed' | 'amount' | 'qty';
 export type SortValue = `${SortKey}-${'asc' | 'desc'}`;

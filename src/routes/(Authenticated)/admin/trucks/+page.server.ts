@@ -5,7 +5,7 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async () => {
 	try {
 		const [trucks, drivers] = await Promise.all([
-			TruckService.getAllTrucks(),
+			TruckService.getTruckAssignments(),
 			DriverService.getAllDrivers()
 		]);
 		return { trucks, drivers };

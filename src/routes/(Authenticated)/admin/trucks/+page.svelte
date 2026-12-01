@@ -4,8 +4,10 @@
 	import * as Select from '#lib/components/ui/select/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
+	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import { truckStatuses, type Truck } from '#lib/types/trucks.ts';
 	import type { Driver } from '#lib/types/drivers.ts';
+	import type { TruckAssignment } from '#lib/services/trucks.services.ts';
 	import {
 		PlusIcon,
 		SearchIcon,
@@ -24,31 +26,47 @@
 		LayoutGridIcon,
 		ArrowUpDownIcon,
 		ArrowUpIcon,
-		ArrowDownIcon
+		ArrowDownIcon,
+		BuildingIcon,
+		RouteIcon
 	} from '@lucide/svelte';
 	import TruckFormDialog from '#lib/components/trucks/TruckFormDialog.svelte';
 	import DeleteTruckDialog from '#lib/components/trucks/DeleteTruckDialog.svelte';
+	import TruckTripsDrawer from '#lib/components/trucks/TruckTripsDrawer.svelte';
 
-	type SortKey = 'plate' | 'model' | 'capacity' | 'status';
+	// ---- Types -------------------------------------------------------------
+	type SortKey = 'plate' | 'trucker' | 'capacity' | 'status';
+	type TaskFilter = 'all' | 'ontrip' | 'loading' | 'available';
+	type TruckStatus = Truck['status'];
+	type SaveResponse = { truck: Truck; error?: string };
+	type ErrorResponse = { error?: string };
 
-	//@ts-ignore
-	let { data } = $props<{
-		data: { trucks: Truck[]; drivers: Driver[] };
-	}>();
+	type Props = {
+		data: { trucks: TruckAssignment[]; drivers: Driver[] };
+	};
 
-	let rows = $state<Truck[]>(data.trucks ?? []);
-	const drivers = data.drivers ?? [];
+	let { data }: Props = $props();
 
+	// svelte-ignore state_referenced_locally
+	let rows = $state<TruckAssignment[]>(data.trucks ?? []);
+	const drivers = $derived(data.drivers ?? []);
+
+	// Filters are plain strings because <Select.Root type="single" bind:value> works with strings.
 	let search = $state('');
-	let statusFilter = $state('all');
-	let driverFilter = $state<'all' | 'unassigned' | string>('all');
+	let statusFilter = $state<string>('all');
+	let driverFilter = $state<string>('all'); // 'all' | 'unassigned' | driver id
+	let truckerFilter = $state<string>('all'); // 'all' | 'none' | trucker name
+	let taskFilterValue = $state<string>('all');
 	let viewMode = $state<'table' | 'grid'>('table');
 	let sortValue = $state<string>('plate-asc');
 
-	const sortKey = $derived(sortValue.split('-')[0] as SortKey);
-	const sortDir = $derived(sortValue.split('-')[1] === 'asc' ? 'asc' : 'desc') as 'asc' | 'desc';
+	// Narrowed view of the task filter for comparisons.
+	const taskFilter = $derived(taskFilterValue as TaskFilter);
 
-	let pageSizeRaw = $state('10');
+	const sortKey = $derived(sortValue.split('-')[0] as SortKey);
+	const sortDir = $derived<'asc' | 'desc'>(sortValue.endsWith('-asc') ? 'asc' : 'desc');
+
+	let pageSizeRaw = $state<string>('10');
 	let page = $state(1);
 	const pageSize = $derived(Number(pageSizeRaw));
 
@@ -57,37 +75,78 @@
 	let deleteOpen = $state(false);
 	let deleteTarget = $state<Truck | null>(null);
 
-	const driverNameById = $derived(new Map(drivers.map((d) => [d.id, d.name])));
-	const driverById = $derived(new Map(drivers.map((d) => [d.id, d])));
+	// ---- Trip history drawer ----------------------------------------------
+	let tripsOpen = $state(false);
+	let tripsTruck = $state<TruckAssignment | null>(null);
+
+	function openTrips(t: TruckAssignment) {
+		tripsTruck = t;
+		tripsOpen = true;
+	}
+
+	// IDs are normalized with String() so this works whether ids are strings or numbers.
+	const driverNameById = $derived(new Map(drivers.map((d) => [String(d.id), d.name])));
+
+	function driverName(id: string | number | null | undefined): string | null {
+		if (id === null || id === undefined || id === '') return null;
+		return driverNameById.get(String(id)) ?? null;
+	}
+
+	/** Existing trucker names, used for the filter and the dialog's suggestions. */
+	const truckerNames = $derived(
+		[...new Set(rows.map((t) => t.trucker).filter((v): v is string => !!v))].sort((a, b) =>
+			a.localeCompare(b)
+		)
+	);
 
 	// ---- Status styling --------------------------------------------------
-	const statusStyles: Record<string, string> = {
+	const statusStyles: Record<TruckStatus, string> = {
 		Active: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
 		Maintenance: 'bg-amber-50 text-amber-700 ring-amber-200',
 		Inactive: 'bg-gray-100 text-gray-600 ring-gray-200'
 	};
 	const fallbackStatusStyle = 'bg-gray-100 text-gray-600 ring-gray-200';
-	function statusBadgeClass(status: string) {
+	function statusBadgeClass(status: TruckStatus) {
 		return statusStyles[status] ?? fallbackStatusStyle;
 	}
-	const statusBarColors: Record<string, string> = {
+	const statusBarColors: Record<TruckStatus, string> = {
 		Active: 'bg-emerald-500',
 		Maintenance: 'bg-amber-500',
 		Inactive: 'bg-gray-400'
 	};
-	function statusBarClass(status: string) {
+	function statusBarClass(status: TruckStatus) {
 		return statusBarColors[status] ?? 'bg-gray-400';
+	}
+
+	// ---- Current task ------------------------------------------------------
+	const isOnTrip = (t: TruckAssignment) =>
+		t.status === 'Active' && t.currentTask?.status === 'dispatched';
+	const isLoading = (t: TruckAssignment) =>
+		t.status === 'Active' && t.currentTask?.status === 'draft';
+	const isAvailable = (t: TruckAssignment) => t.status === 'Active' && !t.currentTask;
+
+	function taskPill(t: TruckAssignment): { label: string; cls: string } | null {
+		if (isOnTrip(t)) return { label: 'On trip', cls: 'bg-sky-50 text-sky-700 ring-sky-200' };
+		if (isLoading(t)) return { label: 'Loading', cls: 'bg-amber-50 text-amber-700 ring-amber-200' };
+		if (isAvailable(t))
+			return { label: 'Available', cls: 'bg-emerald-50 text-emerald-700 ring-emerald-200' };
+		return null;
 	}
 
 	// ---- KPIs ------------------------------------------------------------
 	const statusCounts = $derived.by(() => {
-		const m: Record<string, number> = {};
-		for (const t of rows) if (t.status) m[t.status] = (m[t.status] ?? 0) + 1;
+		const m: Partial<Record<TruckStatus, number>> = {};
+		for (const t of rows) {
+			if (t.status) m[t.status] = (m[t.status] ?? 0) + 1;
+		}
 		return m;
 	});
 	const activeCount = $derived(statusCounts['Active'] ?? 0);
 	const maintenanceCount = $derived(statusCounts['Maintenance'] ?? 0);
 	const assignedCount = $derived(rows.filter((t) => t.driverId).length);
+	const onTripCount = $derived(rows.filter(isOnTrip).length);
+	const availableCount = $derived(rows.filter(isAvailable).length);
+	const noTruckerCount = $derived(rows.filter((t) => !t.trucker).length);
 
 	// ---- Filtering + sorting + pagination --------------------------------
 	const filtered = $derived.by(() => {
@@ -95,13 +154,30 @@
 		const result = rows.filter((r) => {
 			const matchesSearch =
 				!q ||
-				r.plateNumber.toLowerCase().includes(q) ||
-				(driverNameById.get(r.driverId ?? '') ?? '').toLowerCase().includes(q);
+				[
+					r.plateNumber,
+					r.trucker,
+					driverName(r.driverId),
+					r.currentTask?.tripCode,
+					...(r.currentTask?.farms ?? [])
+				]
+					.filter(Boolean)
+					.some((v) => String(v).toLowerCase().includes(q));
 			if (!matchesSearch) return false;
 			if (statusFilter !== 'all' && r.status !== statusFilter) return false;
 			if (driverFilter === 'unassigned' && r.driverId) return false;
-			if (driverFilter !== 'all' && driverFilter !== 'unassigned' && r.driverId !== driverFilter)
+			if (
+				driverFilter !== 'all' &&
+				driverFilter !== 'unassigned' &&
+				String(r.driverId ?? '') !== driverFilter
+			)
 				return false;
+			if (truckerFilter === 'none' && r.trucker) return false;
+			if (truckerFilter !== 'all' && truckerFilter !== 'none' && r.trucker !== truckerFilter)
+				return false;
+			if (taskFilter === 'ontrip' && !isOnTrip(r)) return false;
+			if (taskFilter === 'loading' && !isLoading(r)) return false;
+			if (taskFilter === 'available' && !isAvailable(r)) return false;
 			return true;
 		});
 
@@ -109,14 +185,21 @@
 			let cmp = 0;
 			switch (sortKey) {
 				case 'plate':
-					cmp = a.plateNumber.localeCompare(b.plateNumber);
+					cmp = (a.plateNumber ?? '').localeCompare(b.plateNumber ?? '');
 					break;
-
+				case 'trucker': {
+					// trucks without a trucker always sink to the bottom
+					if (!a.trucker && !b.trucker) return 0;
+					if (!a.trucker) return 1;
+					if (!b.trucker) return -1;
+					cmp = a.trucker.localeCompare(b.trucker);
+					break;
+				}
 				case 'capacity':
-					cmp = a.capacity - b.capacity;
+					cmp = (a.capacity ?? 0) - (b.capacity ?? 0);
 					break;
 				case 'status':
-					cmp = a.status.localeCompare(b.status);
+					cmp = (a.status ?? '').localeCompare(b.status ?? '');
 					break;
 			}
 			return sortDir === 'asc' ? cmp : -cmp;
@@ -132,13 +215,19 @@
 		void search;
 		void statusFilter;
 		void driverFilter;
+		void truckerFilter;
+		void taskFilterValue;
 		void pageSizeRaw;
 		void sortValue;
 		page = 1;
 	});
 
 	const hasFilters = $derived(
-		search.trim() !== '' || statusFilter !== 'all' || driverFilter !== 'all'
+		search.trim() !== '' ||
+			statusFilter !== 'all' ||
+			driverFilter !== 'all' ||
+			truckerFilter !== 'all' ||
+			taskFilterValue !== 'all'
 	);
 
 	// ---- Sorting helpers -------------------------------------------------
@@ -149,19 +238,16 @@
 			sortValue = `${key}-${dir}`;
 		}
 	}
-	function sortLabel(v: string): string {
-		const map: Record<string, string> = {
-			'plate-asc': 'Plate (A–Z)',
-			'plate-desc': 'Plate (Z–A)',
-			'model-asc': 'Model (A–Z)',
-			'model-desc': 'Model (Z–A)',
-			'capacity-desc': 'Largest capacity',
-			'capacity-asc': 'Smallest capacity',
-			'status-asc': 'Status (A–Z)',
-			'status-desc': 'Status (Z–A)'
-		};
-		return map[v] ?? v;
-	}
+	const sortLabels: Record<string, string> = {
+		'plate-asc': 'Plate (A–Z)',
+		'plate-desc': 'Plate (Z–A)',
+		'trucker-asc': 'Trucker (A–Z)',
+		'trucker-desc': 'Trucker (Z–A)',
+		'capacity-desc': 'Largest capacity',
+		'capacity-asc': 'Smallest capacity',
+		'status-asc': 'Status (A–Z)',
+		'status-desc': 'Status (Z–A)'
+	};
 	function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
 		if (sortKey !== key) return 'none';
 		return sortDir === 'asc' ? 'ascending' : 'descending';
@@ -172,7 +258,7 @@
 		editingTruck = null;
 		formOpen = true;
 	}
-	function openEdit(t: Truck) {
+	function openEdit(t: TruckAssignment) {
 		editingTruck = t;
 		formOpen = true;
 	}
@@ -183,6 +269,8 @@
 		search = '';
 		statusFilter = 'all';
 		driverFilter = 'all';
+		truckerFilter = 'all';
+		taskFilterValue = 'all';
 	}
 
 	async function handleSave(t: Truck) {
@@ -192,14 +280,25 @@
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify(t)
 		});
-		const result = await res.json();
+		const result: SaveResponse = await res.json();
 		if (!res.ok) throw new Error(result.error || 'Failed to save the truck.');
 		const saved: Truck = result.truck;
-		rows = isEdit ? rows.map((r) => (r.id === saved.id ? saved : r)) : [...rows, saved];
+
+		// Keep the live task info on edits; a brand-new truck has no task yet.
+		const newRow: TruckAssignment = {
+			...saved,
+			driverName: null,
+			driverPhone: null,
+			currentTask: null,
+			openTrips: 0
+		};
+		rows = isEdit
+			? rows.map((r) => (r.id === saved.id ? { ...r, ...saved } : r))
+			: [...rows, newRow];
 		toast.success(`${isEdit ? 'Updated' : 'Added'} ${saved.plateNumber}`);
 	}
 
-	function askDelete(t: Truck) {
+	function askDelete(t: TruckAssignment) {
 		deleteTarget = t;
 		deleteOpen = true;
 	}
@@ -209,23 +308,68 @@
 		const removed = deleteTarget;
 		try {
 			const res = await fetch(`/api/trucks/delete/${removed.id}`, { method: 'DELETE' });
-			const result = await res.json();
+			const result: ErrorResponse = await res.json();
 			if (!res.ok) throw new Error(result.error || 'Failed to delete the truck.');
 			rows = rows.filter((r) => r.id !== removed.id);
 			deleteOpen = false;
 			toast.success(`Deleted ${removed.plateNumber}`);
-		} catch (err: any) {
-			toast.error(err.message || 'Could not delete the truck.');
+		} catch (err: unknown) {
+			toast.error(err instanceof Error ? err.message : 'Could not delete the truck.');
 		}
 	}
 
 	const inputCls = 'focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-0';
 	const thCls = 'text-xs font-semibold tracking-wide text-gray-500 uppercase';
+	const pillCls =
+		'inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset';
 </script>
 
 <svelte:head>
 	<title>Trucks | Puting Manok Corporation</title>
 </svelte:head>
+
+{#snippet sortIcon(key: SortKey)}
+	{#if sortKey === key}
+		{#if sortDir === 'asc'}
+			<ArrowUpIcon class="h-3 w-3 text-red-700" />
+		{:else}
+			<ArrowDownIcon class="h-3 w-3 text-red-700" />
+		{/if}
+	{:else}
+		<ArrowUpDownIcon class="h-3 w-3 opacity-40" />
+	{/if}
+{/snippet}
+
+{#snippet taskCell(t: TruckAssignment)}
+	{@const pill = taskPill(t)}
+	{#if t.currentTask}
+		<div class="flex flex-wrap items-center gap-2">
+			{#if pill}
+				<span class="{pillCls} {pill.cls}">
+					{pill.label}
+				</span>
+			{/if}
+			<Badge variant="secondary" class="font-mono">{t.currentTask.tripCode}</Badge>
+			<span class="font-mono text-xs text-gray-500">
+				{t.currentTask.totalBags.toLocaleString()} bags
+			</span>
+		</div>
+		{#if t.currentTask.farms.length}
+			<p class="mt-1 line-clamp-1 text-xs text-gray-500" title={t.currentTask.farms.join(', ')}>
+				To {t.currentTask.farms.join(', ')}
+			</p>
+		{/if}
+		{#if t.openTrips > 1}
+			<p class="mt-0.5 text-[11px] text-gray-400">+{t.openTrips - 1} more open</p>
+		{/if}
+	{:else if pill}
+		<span class="{pillCls} {pill.cls}">
+			{pill.label}
+		</span>
+	{:else}
+		<span class="text-xs text-gray-400">—</span>
+	{/if}
+{/snippet}
 
 <div class="h-full w-full overflow-y-auto rounded-tl-4xl bg-stone-50 p-6 sm:p-8">
 	<div class="mx-auto max-w-7xl space-y-6">
@@ -234,7 +378,9 @@
 			<div>
 				<p class="text-xs font-semibold tracking-wider text-red-700 uppercase">Logistics</p>
 				<h1 class="mt-1 text-3xl font-bold tracking-tight text-gray-900">Trucks</h1>
-				<p class="mt-1 text-sm text-gray-500">Manage delivery trucks and their assigned drivers.</p>
+				<p class="mt-1 text-sm text-gray-500">
+					Manage delivery trucks, their truckers and drivers, and what each truck is doing now.
+				</p>
 			</div>
 			<div class="flex items-center gap-2">
 				<div class="flex rounded-lg border border-gray-200 bg-white p-1">
@@ -282,7 +428,12 @@
 						<TruckIcon class="h-5 w-5" />
 					</div>
 				</div>
-				<p class="mt-2 text-xs text-gray-500">{assignedCount} assigned to drivers</p>
+				<p class="mt-2 text-xs text-gray-500">
+					{assignedCount} with a driver
+					{#if noTruckerCount > 0}
+						· <span class="font-medium text-red-700">{noTruckerCount} without a trucker</span>
+					{/if}
+				</p>
 			</div>
 			<div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
 				<div class="flex items-start justify-between">
@@ -294,7 +445,10 @@
 						<CircleCheckIcon class="h-5 w-5" />
 					</div>
 				</div>
-				<p class="mt-2 text-xs text-gray-500">Ready for delivery</p>
+				<p class="mt-2 text-xs text-gray-500">
+					<span class="font-medium text-sky-700">{onTripCount} on trip</span>
+					· {availableCount} available
+				</p>
 			</div>
 			<div class="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
 				<div class="flex items-start justify-between">
@@ -343,7 +497,7 @@
 						/>
 						<Input
 							bind:value={search}
-							placeholder="Search plate, model, or driver…"
+							placeholder="Search plate, trucker, driver, trip or farm…"
 							class="h-10 rounded-lg border-gray-300 pl-9 {inputCls}"
 							aria-label="Search trucks"
 						/>
@@ -351,7 +505,7 @@
 
 					<Select.Root type="single" bind:value={statusFilter}>
 						<Select.Trigger
-							class="h-10 w-[150px] rounded-lg border-gray-300 text-sm"
+							class="h-10 w-[140px] rounded-lg border-gray-300 text-sm"
 							aria-label="Filter by status"
 						>
 							{statusFilter === 'all' ? 'All statuses' : statusFilter}
@@ -364,24 +518,73 @@
 						</Select.Content>
 					</Select.Root>
 
+					<Select.Root type="single" bind:value={taskFilterValue}>
+						<Select.Trigger
+							class="h-10 w-[140px] rounded-lg border-gray-300 text-sm"
+							aria-label="Filter by current task"
+						>
+							{#if taskFilter === 'all'}
+								Any task
+							{:else if taskFilter === 'ontrip'}
+								On trip
+							{:else if taskFilter === 'loading'}
+								Loading
+							{:else}
+								Available
+							{/if}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="all">Any task</Select.Item>
+							<Select.Item value="ontrip">On trip</Select.Item>
+							<Select.Item value="loading">Loading</Select.Item>
+							<Select.Item value="available">Available</Select.Item>
+						</Select.Content>
+					</Select.Root>
+
+					<Select.Root type="single" bind:value={truckerFilter}>
+						<Select.Trigger
+							class="h-10 w-[160px] rounded-lg border-gray-300 text-sm"
+							aria-label="Filter by trucker"
+						>
+							<span class="truncate">
+								{#if truckerFilter === 'all'}
+									All truckers
+								{:else if truckerFilter === 'none'}
+									No trucker
+								{:else}
+									{truckerFilter}
+								{/if}
+							</span>
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="all">All truckers</Select.Item>
+							<Select.Item value="none">No trucker</Select.Item>
+							{#each truckerNames as name (name)}
+								<Select.Item value={name}>{name}</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+
 					<Select.Root type="single" bind:value={driverFilter}>
 						<Select.Trigger
-							class="h-10 w-[170px] rounded-lg border-gray-300 text-sm"
+							class="h-10 w-[160px] rounded-lg border-gray-300 text-sm"
 							aria-label="Filter by driver"
 						>
-							{#if driverFilter === 'all'}
-								All drivers
-							{:else if driverFilter === 'unassigned'}
-								Unassigned
-							{:else}
-								{driverNameById.get(driverFilter) ?? 'Driver'}
-							{/if}
+							<span class="truncate">
+								{#if driverFilter === 'all'}
+									All drivers
+								{:else if driverFilter === 'unassigned'}
+									Unassigned
+								{:else}
+									{driverName(driverFilter) ?? 'Driver'}
+								{/if}
+							</span>
 						</Select.Trigger>
 						<Select.Content>
 							<Select.Item value="all">All drivers</Select.Item>
 							<Select.Item value="unassigned">Unassigned</Select.Item>
 							{#each drivers as d (d.id)}
-								<Select.Item value={d.id}>{d.name}</Select.Item>
+								<Select.Item value={String(d.id)}>{d.name}</Select.Item>
 							{/each}
 						</Select.Content>
 					</Select.Root>
@@ -397,18 +600,13 @@
 								{:else}
 									<ArrowDownIcon class="h-3.5 w-3.5 text-gray-500" />
 								{/if}
-								{sortLabel(sortValue)}
+								{sortLabels[sortValue] ?? sortValue}
 							</span>
 						</Select.Trigger>
 						<Select.Content>
-							<Select.Item value="plate-asc">Plate (A–Z)</Select.Item>
-							<Select.Item value="plate-desc">Plate (Z–A)</Select.Item>
-							<Select.Item value="model-asc">Model (A–Z)</Select.Item>
-							<Select.Item value="model-desc">Model (Z–A)</Select.Item>
-							<Select.Item value="capacity-desc">Largest capacity</Select.Item>
-							<Select.Item value="capacity-asc">Smallest capacity</Select.Item>
-							<Select.Item value="status-asc">Status (A–Z)</Select.Item>
-							<Select.Item value="status-desc">Status (Z–A)</Select.Item>
+							{#each Object.entries(sortLabels) as [value, label] (value)}
+								<Select.Item {value}>{label}</Select.Item>
+							{/each}
 						</Select.Content>
 					</Select.Root>
 
@@ -423,18 +621,6 @@
 					{/if}
 				</div>
 			</div>
-
-			{#snippet sortIcon(key: SortKey)}
-				{#if sortKey === key}
-					{#if sortDir === 'asc'}
-						<ArrowUpIcon class="h-3 w-3" />
-					{:else}
-						<ArrowDownIcon class="h-3 w-3" />
-					{/if}
-				{:else}
-					<ArrowUpDownIcon class="h-3 w-3 opacity-40" />
-				{/if}
-			{/snippet}
 
 			{#if viewMode === 'table'}
 				<Table.Root>
@@ -453,6 +639,18 @@
 							<Table.Head class={thCls}>
 								<button
 									type="button"
+									onclick={() => toggleSort('trucker')}
+									class="inline-flex items-center gap-1 hover:text-gray-700"
+									aria-sort={ariaSort('trucker')}
+								>
+									Trucker {@render sortIcon('trucker')}
+								</button>
+							</Table.Head>
+							<Table.Head class="{thCls} hidden md:table-cell">Driver</Table.Head>
+							<Table.Head class={thCls}>Current task</Table.Head>
+							<Table.Head class={thCls}>
+								<button
+									type="button"
 									onclick={() => toggleSort('status')}
 									class="inline-flex items-center gap-1 hover:text-gray-700"
 									aria-sort={ariaSort('status')}
@@ -460,8 +658,7 @@
 									Status {@render sortIcon('status')}
 								</button>
 							</Table.Head>
-							<Table.Head class={thCls}>Driver</Table.Head>
-							<Table.Head class="{thCls} hidden md:table-cell">
+							<Table.Head class="{thCls} hidden xl:table-cell">
 								<button
 									type="button"
 									onclick={() => toggleSort('capacity')}
@@ -476,43 +673,71 @@
 					</Table.Header>
 					<Table.Body>
 						{#each paginated as t (t.id)}
-							<Table.Row class="group transition-colors hover:bg-amber-50/40">
+							{@const dName = driverName(t.driverId)}
+							<Table.Row
+								class="group cursor-pointer transition-colors hover:bg-amber-50/40"
+								tabindex={0}
+								onclick={() => openTrips(t)}
+								onkeydown={(e: KeyboardEvent) => {
+									if (e.key === 'Enter' || e.key === ' ') {
+										e.preventDefault();
+										openTrips(t);
+									}
+								}}
+							>
 								<Table.Cell>
 									<div class="flex flex-col">
-										<span class="font-semibold text-gray-900">
-											{t.plateNumber}
-										</span>
+										<span class="font-semibold text-gray-900">{t.plateNumber}</span>
+										{#if dName}
+											<span class="mt-0.5 text-xs text-gray-500 md:hidden">
+												{dName}
+											</span>
+										{/if}
 										{#if t.notes}
 											<span class="mt-1 text-xs text-gray-500">{t.notes}</span>
 										{/if}
 									</div>
 								</Table.Cell>
-								<Table.Cell>
-									<span
-										class="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[11px] font-semibold ring-1 ring-inset {statusBadgeClass(
-											t.status
-										)}"
-									>
-										<span class="h-1.5 w-1.5 rounded-full bg-current opacity-70"></span>
-										{t.status}
-									</span>
-								</Table.Cell>
+
 								<Table.Cell class="text-sm text-gray-700">
-									{#if t.driverId && driverById.get(t.driverId)}
+									{#if t.trucker}
+										<div class="flex items-center gap-1.5">
+											<BuildingIcon class="h-3.5 w-3.5 text-gray-400" />
+											{t.trucker}
+										</div>
+									{:else}
+										<span class="text-xs text-gray-400">No trucker</span>
+									{/if}
+								</Table.Cell>
+
+								<Table.Cell class="hidden text-sm text-gray-700 md:table-cell">
+									{#if dName}
 										<div class="flex items-center gap-1.5">
 											<UserIcon class="h-3.5 w-3.5 text-gray-400" />
-											{driverById.get(t.driverId)!.name}
+											{dName}
 										</div>
 									{:else}
 										<span class="text-xs text-gray-400">Unassigned</span>
 									{/if}
 								</Table.Cell>
-								<Table.Cell class="hidden text-sm text-gray-700 md:table-cell">
-									<span class="inline-flex items-center gap-1">
-										<GaugeIcon class="h-3.5 w-3.5 text-gray-400" />
-										{t.capacity.toLocaleString()}
+
+								<Table.Cell>
+									{@render taskCell(t)}
+								</Table.Cell>
+
+								<Table.Cell>
+									<span class="{pillCls} font-mono {statusBadgeClass(t.status)}">
+										{t.status}
 									</span>
 								</Table.Cell>
+
+								<Table.Cell class="hidden text-sm text-gray-700 xl:table-cell">
+									<span class="inline-flex items-center gap-1">
+										<GaugeIcon class="h-3.5 w-3.5 text-gray-400" />
+										{(t.capacity ?? 0).toLocaleString()}
+									</span>
+								</Table.Cell>
+
 								<Table.Cell>
 									<div class="flex justify-end gap-1 opacity-60 group-hover:opacity-100">
 										<Button
@@ -520,7 +745,10 @@
 											size="icon"
 											class="h-8 w-8 text-gray-500 hover:bg-amber-100 hover:text-amber-800"
 											aria-label="Edit {t.plateNumber}"
-											onclick={() => openEdit(t)}
+											onclick={(e: MouseEvent) => {
+												e.stopPropagation();
+												openEdit(t);
+											}}
 										>
 											<PencilIcon class="h-4 w-4" />
 										</Button>
@@ -529,7 +757,10 @@
 											size="icon"
 											class="h-8 w-8 text-gray-500 hover:bg-red-100 hover:text-red-700"
 											aria-label="Delete {t.plateNumber}"
-											onclick={() => askDelete(t)}
+											onclick={(e: MouseEvent) => {
+												e.stopPropagation();
+												askDelete(t);
+											}}
 										>
 											<Trash2Icon class="h-4 w-4" />
 										</Button>
@@ -538,7 +769,7 @@
 							</Table.Row>
 						{:else}
 							<Table.Row class="hover:bg-transparent">
-								<Table.Cell colspan={5} class="py-16">
+								<Table.Cell colspan={7} class="py-16">
 									<div class="mx-auto flex max-w-sm flex-col items-center text-center">
 										<div
 											class="mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-amber-50 text-amber-600"
@@ -550,9 +781,9 @@
 											<p class="mt-1 text-sm text-gray-500">
 												Try adjusting your search or filters.
 											</p>
-											<Button variant="outline" class="mt-4" onclick={clearFilters}
-												>Clear filters</Button
-											>
+											<Button variant="outline" class="mt-4" onclick={clearFilters}>
+												Clear filters
+											</Button>
 										{:else}
 											<p class="font-semibold text-gray-900">No trucks yet</p>
 											<p class="mt-1 text-sm text-gray-500">Add your first truck to get started.</p>
@@ -590,12 +821,23 @@
 					{:else}
 						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 							{#each paginated as t (t.id)}
+								{@const dName = driverName(t.driverId)}
 								<div
-									class="group relative rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+									class="group relative cursor-pointer rounded-xl border border-gray-200 bg-white p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md"
+									role="button"
+									tabindex={0}
+									onclick={() => openTrips(t)}
+									onkeydown={(e: KeyboardEvent) => {
+										if (e.key === 'Enter' || e.key === ' ') {
+											e.preventDefault();
+											openTrips(t);
+										}
+									}}
 								>
 									<div class="flex items-start justify-between gap-2">
 										<div class="min-w-0 flex-1">
 											<div class="flex flex-wrap items-center gap-1.5">
+												<span class="text-sm font-bold text-gray-900">{t.plateNumber}</span>
 												<span
 													class="rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ring-1 ring-inset {statusBadgeClass(
 														t.status
@@ -603,14 +845,15 @@
 												>
 													{t.status}
 												</span>
-												<span class="font-mono text-[11px] text-gray-500">{t.plateNumber}</span>
 											</div>
 
 											<p class="mt-1 flex items-center gap-1 text-xs text-gray-500">
+												<BuildingIcon class="h-3 w-3 shrink-0" />
+												{t.trucker || 'No trucker'}
+											</p>
+											<p class="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
 												<UserIcon class="h-3 w-3 shrink-0" />
-												{t.driverId && driverById.get(t.driverId)
-													? driverById.get(t.driverId)!.name
-													: 'Unassigned'}
+												{dName ?? 'Unassigned'}
 											</p>
 										</div>
 										<div class="flex gap-0.5 opacity-60 group-hover:opacity-100">
@@ -619,7 +862,10 @@
 												size="icon"
 												class="h-7 w-7 text-gray-500 hover:bg-amber-100 hover:text-amber-800"
 												aria-label="Edit {t.plateNumber}"
-												onclick={() => openEdit(t)}
+												onclick={(e: MouseEvent) => {
+													e.stopPropagation();
+													openEdit(t);
+												}}
 											>
 												<PencilIcon class="h-3.5 w-3.5" />
 											</Button>
@@ -628,29 +874,31 @@
 												size="icon"
 												class="h-7 w-7 text-gray-500 hover:bg-red-100 hover:text-red-700"
 												aria-label="Delete {t.plateNumber}"
-												onclick={() => askDelete(t)}
+												onclick={(e: MouseEvent) => {
+													e.stopPropagation();
+													askDelete(t);
+												}}
 											>
 												<Trash2Icon class="h-3.5 w-3.5" />
 											</Button>
 										</div>
 									</div>
-									<div class="mt-4 grid grid-cols-2 gap-2 border-t border-gray-100 pt-3">
+
+									<div class="mt-4 space-y-3 border-t border-gray-100 pt-3">
+										<div>
+											<p
+												class="mb-1 flex items-center gap-1 text-[10px] font-semibold tracking-wider text-gray-400 uppercase"
+											>
+												<RouteIcon class="h-3 w-3" /> Current task
+											</p>
+											{@render taskCell(t)}
+										</div>
 										<div>
 											<p class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">
 												Capacity
 											</p>
 											<p class="mt-0.5 text-sm font-bold text-gray-900">
-												{t.capacity.toLocaleString()}
-											</p>
-										</div>
-										<div>
-											<p class="text-[10px] font-semibold tracking-wider text-gray-400 uppercase">
-												Driver
-											</p>
-											<p class="mt-0.5 truncate text-sm font-bold text-gray-900">
-												{t.driverId && driverById.get(t.driverId)
-													? driverById.get(t.driverId)!.name
-													: 'Unassigned'}
+												{(t.capacity ?? 0).toLocaleString()}
 											</p>
 										</div>
 									</div>
@@ -735,6 +983,10 @@
 	truck={editingTruck}
 	{drivers}
 	trucks={rows}
+	{truckerNames}
 	onsave={handleSave}
 />
 <DeleteTruckDialog bind:open={deleteOpen} truck={deleteTarget} onconfirm={confirmDelete} />
+
+<!-- Trip history side drawer -->
+<TruckTripsDrawer bind:open={tripsOpen} truck={tripsTruck} />
