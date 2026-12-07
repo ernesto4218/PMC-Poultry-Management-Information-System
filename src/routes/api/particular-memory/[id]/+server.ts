@@ -1,31 +1,36 @@
 // src/routes/api/particulars-memory/[id]/+server.ts
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { ParticularsMemoryService } from '#lib/services/particulars-memories.services.ts';
+import { ParticularsMemoryService } from '#lib/server/services/particulars-memories.services.ts';
+import { computeFeedsSummary } from '#lib/server/budget/feed_summary_compute.ts';
+import { computeParticularsSummary } from '#lib/server/budget/particulars_summary_compute.ts';
 
 export const GET: RequestHandler = async ({ params, url }) => {
-	// 1. Extract query parameters sent from the client (e.g., ?code=JAYS2-H2)
 	const farmCode = url.searchParams.get('code') ?? '';
 	const farmId = url.searchParams.get('farmId') ?? farmCode;
-	const volume = url.searchParams.get('volume') ?? '';
+	const volume = Number(url.searchParams.get('volume') ?? 0);
+	const type = url.searchParams.get('type') ?? ''; // ← NEW
 
-	// 2. Build the context object that your formulas expect (ctx)
-	const context = {
-		farmId,
-		farmCode,
-		volume
-		// You can include any other request-scoped data here
-	};
+	const context = { farmId, farmCode, volume: String(volume) };
 
-	// 3. Resolve the memory and evaluate all formulas dynamically
 	const resolvedMemory = await ParticularsMemoryService.resolveMemory(params.id, context);
+	if (!resolvedMemory) throw error(404, 'Particulars memory not found');
 
-	if (!resolvedMemory) {
-		throw error(404, 'Particulars memory not found');
-	}
+	const feeds = computeFeedsSummary(resolvedMemory);
+	const particulars = computeParticularsSummary({
+		memory: resolvedMemory,
+		volume,
+		type,
+		feeds
+	});
 
-	// console.log('Resolve memory ', resolvedMemory);
-
-	// 4. Return the fully computed results (with resolved quantities and total) as JSON
-	return json(resolvedMemory);
+	console.log(
+		'Per Bird:',
+		particulars.blocks.map((block) => ({
+			type: block.key,
+			label: block.perBirdLabel,
+			...block.perBird
+		}))
+	);
+	return json({ ...resolvedMemory, particulars });
 };

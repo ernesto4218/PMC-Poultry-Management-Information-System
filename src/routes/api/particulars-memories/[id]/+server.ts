@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import {
 	listQtyFormulas,
 	ParticularsMemoryService
-} from '#lib/services/particulars-memories.services.ts';
+} from '#lib/server/services/particulars-memories.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not load memory.';

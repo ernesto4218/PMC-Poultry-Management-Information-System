@@ -3,9 +3,9 @@ import type { PageServerLoad } from './$types';
 import {
 	ParticularsMemoryService,
 	listQtyFormulas
-} from '#lib/services/particulars-memories.services.ts';
+} from '#lib/server/services/particulars-memories.services.ts';
 import { registerParticularsFormulas } from '#lib/server/particulars-formulas.server.ts';
-import { StandardMedicineService } from '#lib/services/standardsmedicine.services.ts';
+import { StandardMedicineService } from '#lib/server/services/standardsmedicine.services.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
 	registerParticularsFormulas();

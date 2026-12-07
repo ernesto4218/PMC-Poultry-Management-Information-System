@@ -1,4 +1,4 @@
-import { BudgetReportService } from '#lib/services/budget-report.service.ts';
+import { BudgetReportService } from '#lib/server/services/budget-report.service.ts';
 import { error } from '@sveltejs/kit';
 
 export const load = async ({ params }) => {

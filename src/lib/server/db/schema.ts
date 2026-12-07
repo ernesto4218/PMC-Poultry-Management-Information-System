@@ -55,6 +55,66 @@ export type MedicationReportSnapshot = {
 	}>;
 };
 
+export type BudgetPlacementSnapshot = {
+	schemaVersion: 1;
+	approvedAt: string;
+
+	// identity
+	batchId: string;
+	farmId: string;
+	memoryId: string | null;
+	memoryCacheKey: string | null;
+
+	// raw inputs
+	batch: {
+		id: string;
+		batchNumber: string;
+		dateSet: string;
+		volume: number;
+		farmId: string;
+	};
+	farm: {
+		id: string;
+		name: string;
+		code: string;
+		type: string;
+		address: string;
+	};
+	farmGroup: string | null;
+	volume: number;
+	dateSet: string;
+
+	// particulars memory (fetched record)
+	memory: unknown | null;
+	particulars: unknown | null;
+	feeds: unknown | null;
+
+	// vitamins computed in-memory from schedule + qty + price
+	vitamins: Array<{
+		id: string;
+		name: string;
+		kls?: number;
+		price?: number;
+		amount: number;
+	}>;
+	vitaminsCategory: string | null;
+
+	// hidden medication computation
+	medication: {
+		schedule: unknown | null;
+		qty: Record<string, string>;
+		price: Record<string, string>;
+		columns: unknown[];
+	};
+
+	// totals — the numbers the user actually approved
+	totals: {
+		grand: number;
+		perBirdGrand: number;
+		byCategory: Record<string, number>;
+	};
+};
+
 export const supplier_brands = mysqlTable(
 	'supplier_brands',
 	{
@@ -134,6 +194,7 @@ export const farm = mysqlTable(
 		code: varchar('code', { length: 150 }).notNull(),
 		type: varchar('type', { length: 150 }).notNull(),
 		volume: int('volume').notNull().default(40000),
+		brooding: int('brooding').notNull().default(0),
 		staff: int('staff').notNull().default(0),
 		standardMedicationId: varchar('standard_medication_id', { length: 36 }),
 		particularsMemoryId: varchar('particulars_memory_id', { length: 36 }).references(
@@ -525,6 +586,51 @@ export const chickBatchReportSnapshot = mysqlTable(
 	(t) => [index('cbrs_created_at_idx').on(t.createdAt)]
 );
 
+export const budget_placement = mysqlTable(
+	'budget_placement',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		documentId: varchar('document_id', { length: 12 }).notNull(), // P + YYMMDD + 5 digits
+
+		farmId: varchar('farm_id', { length: 36 }).references(() => farm.id, {
+			onDelete: 'set null'
+		}),
+		chickBatchId: varchar('chick_batch_id', { length: 36 })
+			.notNull()
+			.references(() => chickBatch.id, { onDelete: 'restrict' }),
+
+		farmCode: varchar('farm_code', { length: 150 }).notNull(),
+		farmName: varchar('farm_name', { length: 150 }).notNull(),
+		batchNumber: varchar('batch_number', { length: 100 }).notNull().default(''),
+		dateSet: date('date_set').notNull(),
+		volume: int('volume').notNull(),
+
+		grandTotal: decimal('grand_total', { precision: 14, scale: 2, mode: 'number' })
+			.notNull()
+			.default(0),
+		perBird: decimal('per_bird', { precision: 14, scale: 4, mode: 'number' }).notNull().default(0),
+
+		contentHash: varchar('content_hash', { length: 64 }).notNull(),
+		snapshot: json('snapshot').$type<BudgetPlacementSnapshot>().notNull(),
+
+		status: varchar('status', { length: 20 }).notNull().default('pending'), // 'pending' | 'approved' | 'void'
+		approvedAt: timestamp('approved_at'),
+		approvedBy: varchar('approved_by', { length: 36 }),
+		voidedAt: timestamp('voided_at'),
+		voidReason: varchar('void_reason', { length: 500 }),
+		createdBy: varchar('created_by', { length: 36 }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
+	},
+	(t) => [
+		uniqueIndex('budget_placement_document_id_unique').on(t.documentId),
+		uniqueIndex('budget_placement_batch_unique').on(t.chickBatchId),
+		index('budget_placement_farm_created_idx').on(t.farmId, t.createdAt),
+		index('budget_placement_status_idx').on(t.status),
+		index('budget_placement_created_idx').on(t.createdAt)
+	]
+);
+
 // ---------------------------------------------------------------------------
 // Particulars (catalog — name only)
 // ---------------------------------------------------------------------------
@@ -548,6 +654,9 @@ export const particulars_memory = mysqlTable(
 	{
 		id: varchar('id', { length: 36 }).primaryKey(),
 		name: varchar('name', { length: 150 }).notNull(),
+		type: text('type', { enum: ['brooding', 'standard'] })
+			.notNull()
+			.default('standard'),
 		notes: varchar('notes', { length: 500 }).notNull().default(''),
 		createdAt: timestamp('created_at').defaultNow().notNull(),
 		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
@@ -782,4 +891,223 @@ export const dispatchItem = mysqlTable(
 		index('dispatch_item_farm_idx').on(t.farmId)
 	]
 );
+
+// ---------------------------------------------------------------------------
+// Farm feed stock (mirrors warehouse but scoped per farm)
+// ---------------------------------------------------------------------------
+export const farm_stock = mysqlTable(
+	'farm_stock',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		farmId: varchar('farm_id', { length: 36 })
+			.notNull()
+			.references(() => farm.id, { onDelete: 'cascade' }),
+		feedProductId: varchar('feed_product_id', { length: 36 })
+			.notNull()
+			.references(() => feedProduct.id, { onDelete: 'restrict' }),
+		onHand: int('on_hand').notNull().default(0),
+		minStock: int('min_stock').notNull().default(0),
+		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
+	},
+	(t) => [
+		uniqueIndex('farm_stock_farm_product_unique').on(t.farmId, t.feedProductId),
+		index('farm_stock_farm_idx').on(t.farmId),
+		index('farm_stock_product_idx').on(t.feedProductId)
+	]
+);
+
+export const farm_stock_movement = mysqlTable(
+	'farm_stock_movement',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		farmId: varchar('farm_id', { length: 36 })
+			.notNull()
+			.references(() => farm.id, { onDelete: 'restrict' }),
+		// 'delivery' | 'consumption' | 'adjustment' | 'return'
+		movementType: varchar('movement_type', { length: 30 }).notNull(),
+		// 'in' | 'out'
+		direction: varchar('direction', { length: 3 }).notNull(),
+		feedProductId: varchar('feed_product_id', { length: 36 })
+			.notNull()
+			.references(() => feedProduct.id, { onDelete: 'restrict' }),
+		chickBatchId: varchar('chick_batch_id', { length: 36 }).references(() => chickBatch.id, {
+			onDelete: 'set null'
+		}),
+		qty: int('qty').notNull(),
+		truckPlate: varchar('truck_plate', { length: 50 }).notNull().default(''),
+		status: varchar('status', { length: 20 }).notNull().default('Completed'),
+		remarks: varchar('remarks', { length: 500 }).notNull().default(''),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		index('fsm_farm_idx').on(t.farmId),
+		index('fsm_created_idx').on(t.createdAt),
+		index('fsm_product_idx').on(t.feedProductId),
+		index('fsm_type_idx').on(t.movementType),
+		index('fsm_status_idx').on(t.status)
+	]
+);
+
+// ---------------------------------------------------------------------------
+// Supplier orders (standalone records — no stock coupling)
+// ---------------------------------------------------------------------------
+export const feed_order = mysqlTable(
+	'feed_order',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		// Human-readable reference: O + YYMMDD + 5 digits (12 chars)
+		orderNumber: varchar('order_number', { length: 20 }).notNull(),
+		supplierId: varchar('supplier_id', { length: 36 })
+			.notNull()
+			.references(() => feedSupplier.id, { onDelete: 'restrict' }),
+		feedProductId: varchar('feed_product_id', { length: 36 })
+			.notNull()
+			.references(() => feedProduct.id, { onDelete: 'restrict' }),
+		qty: int('qty').notNull(),
+		pullOutDate: date('pull_out_date', { mode: 'string' }),
+		fSchedDate: date('f_sched_date', { mode: 'string' }),
+		trucker: varchar('trucker', { length: 150 }).notNull().default(''),
+		truckPlate: varchar('truck_plate', { length: 50 }).notNull().default(''),
+		driver: varchar('driver', { length: 150 }).notNull().default(''),
+		billingTrucker: boolean('billing_trucker').notNull().default(false),
+		feedsLabor: boolean('feeds_labor').notNull().default(false),
+		remarks: varchar('remarks', { length: 500 }).notNull().default(''),
+		dateArrival: varchar('date_arrival', { length: 10 }), // or date('date_arrival')
+		supplierDr: varchar('supplier_dr', { length: 80 }),
+		dateDrRecv: varchar('date_dr_recv', { length: 10 }), // or date('date_dr_recv')
+		dateFrwrdAcctg: varchar('date_frwrd_acctg', { length: 10 }), // or date('date_frwrd_acctg')
+		saleInv: varchar('sale_inv', { length: 80 }),
+		amount: decimal('amount', { precision: 14, scale: 2, mode: 'number' }),
+		dueDate: varchar('due_date', { length: 10 }), // or date('due_date')
+		createdBy: varchar('created_by', { length: 36 }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
+	},
+	(t) => [
+		uniqueIndex('feed_order_number_unique').on(t.orderNumber),
+		index('feed_order_supplier_idx').on(t.supplierId),
+		index('feed_order_product_idx').on(t.feedProductId),
+		index('feed_order_created_idx').on(t.createdAt)
+	]
+);
+
+export const trucker = mysqlTable(
+	'trucker',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		name: varchar('name', { length: 150 }).notNull(),
+		contactPerson: varchar('contact_person', { length: 120 }).notNull().default(''),
+		phone: varchar('phone', { length: 80 }).notNull().default(''),
+		address: varchar('address', { length: 255 }).notNull().default(''),
+		notes: varchar('notes', { length: 500 }).notNull().default(''),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
+	},
+	(t) => [uniqueIndex('trucker_name_unique').on(t.name)]
+);
+
+export type OrderChange = { field: string; label: string; from: string; to: string };
+
+export const feedOrderLog = mysqlTable(
+	'feed_order_log',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		orderId: varchar('order_id', { length: 36 }).notNull(),
+		action: varchar('action', { length: 20 }).notNull(), // 'created' | 'updated'
+		changes: json('changes').$type<OrderChange[]>().notNull(),
+		changedBy: varchar('changed_by', { length: 36 }),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [index('feed_order_log_order_idx').on(t.orderId, t.createdAt)]
+);
+
+// Order plan header (what the form saves)
+export const order_plan = mysqlTable(
+	'order_plan',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		planNumber: varchar('plan_number', { length: 20 }).notNull(), // same style as orderNumber
+		status: varchar('status', {
+			length: 20,
+			enum: ['draft', 'approved', 'received', 'cancelled', 'delivered']
+		})
+			.notNull()
+			.default('draft'),
+		supplierId: varchar('supplier_id', { length: 36 }).references(() => feedSupplier.id, {
+			onDelete: 'set null'
+		}), // nullable: payload has supplierName ''
+		truckPlate: varchar('truck_plate', { length: 50 }).notNull(),
+		driverid: varchar('driver_id', { length: 50 }).references(() => driver.id, {
+			onDelete: 'set null'
+		}),
+		deliveryDate: date('delivery_date', { mode: 'string' }).notNull(),
+		totalQty: int('total_qty').notNull(),
+		billingTrucker: boolean('billing_trucker').notNull().default(false),
+		feedsLabor: boolean('feeds_labor').notNull().default(false),
+		dateArrival: date('date_arrival', { mode: 'string' }),
+		supplierDr: varchar('supplier_dr', { length: 80 }),
+		dateDrRecv: date('date_dr_recv', { mode: 'string' }),
+		dateFrwrdAcctg: date('date_frwrd_acctg', { mode: 'string' }),
+		saleInv: varchar('sale_inv', { length: 80 }),
+		amount: decimal('amount', { precision: 14, scale: 2, mode: 'number' }),
+		remarks: varchar('remarks', { length: 250 }),
+		dueDate: date('due_date', { mode: 'string' }),
+		approvedAt: timestamp('approved_at'),
+		receivedAt: timestamp('received_at'),
+		createdBy: varchar('created_by', { length: 36 }),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
+	},
+	(t) => [
+		uniqueIndex('order_plan_number_unique').on(t.planNumber),
+		index('order_plan_status_idx').on(t.status),
+		index('order_plan_delivery_idx').on(t.deliveryDate)
+	]
+);
+
+// One per feed type (Booster / Starter / Grower)
+export const order_plan_line = mysqlTable(
+	'order_plan_line',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		planId: varchar('plan_id', { length: 36 })
+			.notNull()
+			.references(() => order_plan.id, { onDelete: 'cascade' }),
+		feedType: varchar('feed_type', { length: 40 }).notNull(),
+		qty: int('qty').notNull(),
+		extra: int('extra').notNull().default(0) // buffer not tied to a farm
+	},
+	(t) => [index('order_plan_line_plan_idx').on(t.planId)]
+);
+
+// One per schedule row. This is the link that powers the "already ordered" subtraction.
+export const order_plan_item = mysqlTable(
+	'order_plan_item',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		planId: varchar('plan_id', { length: 36 })
+			.notNull()
+			.references(() => order_plan.id, { onDelete: 'cascade' }),
+		lineId: varchar('line_id', { length: 36 })
+			.notNull()
+			.references(() => order_plan_line.id, { onDelete: 'cascade' }),
+		// same pointer dispatch_item uses
+		documentId: varchar('document_id', { length: 12 }).notNull(),
+		rowIndex: int('row_index').notNull(),
+		// snapshot so history survives budget report changes
+		farmId: varchar('farm_id', { length: 36 }).references(() => farm.id, { onDelete: 'set null' }),
+		farmName: varchar('farm_name', { length: 150 }).notNull().default(''),
+		batchNumber: varchar('batch_number', { length: 100 }).notNull().default(''),
+		feedName: varchar('feed_name', { length: 150 }).notNull().default(''),
+		dueDate: date('due_date', { mode: 'string' }).notNull(),
+		need: int('need').notNull(), // available to order at save time
+		qty: int('qty').notNull(), // actually ordered
+		priorityRank: int('priority_rank')
+	},
+	(t) => [
+		uniqueIndex('order_plan_item_plan_row_unique').on(t.planId, t.documentId, t.rowIndex),
+		index('order_plan_item_ref_idx').on(t.documentId, t.rowIndex)
+	]
+);
+
 export * from './auth.schema';

@@ -4,7 +4,7 @@
 @import '@fontsource-variable/geist';
 
 @custom-variant dark (&:is(.dark *));
-
+/* 
 @page {
 	size: 13in 8.5in;
 	margin: 0;
@@ -66,7 +66,7 @@
 	#print-area > * {
 		height: 8in !important;
 	}
-}
+} */
 
 :root {
 	--background: oklch(1 0 0);

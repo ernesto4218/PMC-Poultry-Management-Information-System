@@ -1,64 +1,60 @@
 <script lang="ts">
-	import { FEED_CATEGORY, FEED_LABOR_RATE, parseFeed } from '#lib/utils/feeds.ts';
-	import { toTitle } from '#lib/utils/format.ts';
-	import { computeAmount } from '#lib/utils/particular-amount.ts';
+	import { invalidateAll } from '$app/navigation';
+	import { Lock, ShieldCheck, ShieldAlert } from '@lucide/svelte';
 	import { PARTICULAR_CATEGORIES } from '#lib/types/particulars.ts';
 	import { buildSummary } from '#lib/medication/medication.ts';
+	import { farmGroupOf } from '#lib/types/medication-memory.ts';
+	import type { MedicationSnapshot } from '#lib/types/standards/medications/items.ts';
+	import type { BudgetPlacementSnapshot } from '#lib/types/budget-placement.ts';
 
 	import BatchSelector from './batch-selector.svelte';
 	import BatchDetails from './batch-details.svelte';
 	import ParticularsTable from './particulars-table.svelte';
-	import FeedsSummary from './feeds-summary.svelte';
-	import { farmGroupOf } from '#lib/types/medication-memory.ts';
+	import NewPrintDialog from './new-print-dialog.svelte';
+	import FeedsSummaryB from './feeds_summary_b.svelte';
 	import MedicationTable from '../admin/med-guide/medication-table.svelte';
-	import type { MedicationSnapshot } from '#lib/types/standards/medications/items.ts';
-
-	import ParticularPrintDialog from './particular-print-dialog.svelte';
+	import BudgetApprovalFooter from './BudgetApprovalFooter.svelte';
+	import { toast } from 'svelte-sonner';
 
 	let { data } = $props();
+
 	let schedule = $state<MedicationSnapshot | null>(null);
 	let qty = $state<Record<string, string>>({});
 	let price = $state<Record<string, string>>({});
-	let feedsTotalPerChick = $state(0);
-
-	// --------------------------------------------------
-	// FEED RATES (BY FARM TYPE)
-	// --------------------------------------------------
-
-	const FEED_RATES = {
-		CCS: { trucking: 60, labor: FEED_LABOR_RATE },
-		CON: { trucking: 65, labor: FEED_LABOR_RATE }
-	} as const;
 
 	// --------------------------------------------------
 	// BATCH SELECTION
 	// --------------------------------------------------
-
+	const batches = $derived(data?.batches ?? []);
 	const groups = $derived.by(() => {
 		const map = new Map();
 
-		for (const b of data.batches) {
-			if (!map.has(b.farmId)) {
-				map.set(b.farmId, { farm: b.farm, batches: [] });
+		for (const batch of batches) {
+			// ← was data.batches
+			if (!map.has(batch.farmId)) {
+				map.set(batch.farmId, { farm: batch.farm, batches: [] });
 			}
-			map.get(b.farmId).batches.push(b);
+			map.get(batch.farmId).batches.push(batch);
 		}
 
 		return [...map.values()]
 			.sort((a, b) => a.farm.name.localeCompare(b.farm.name, undefined, { numeric: true }))
-			.map((g) => ({
-				...g,
-				batches: g.batches.sort((a: any, b: any) => b.dateSet.localeCompare(a.dateSet))
+			.map((group) => ({
+				...group,
+				batches: group.batches.sort((a: any, b: any) => b.dateSet.localeCompare(a.dateSet))
 			}));
 	});
 
 	let selectedBatchId = $state('');
-
-	const selectedBatch = $derived(data.batches.find((b: any) => b.id === selectedBatchId));
+	const selectedBatch = $derived(batches.find((b: any) => b.id === selectedBatchId) ?? null);
 	const selectedFarm = $derived(selectedBatch?.farm ?? null);
 	const group = $derived(selectedFarm ? farmGroupOf(selectedFarm.type) : null);
-	const feedRates = $derived(selectedFarm?.type === 'CCS' ? FEED_RATES.CCS : FEED_RATES.CON);
-	const vitaminsSummary = $derived(buildSummary(schedule, selectedBatch?.volume ?? 0, qty, price));
+
+	const vitaminsSummary = $derived(
+		//@ts-ignore
+		buildSummary(schedule, selectedBatch?.volume ?? 0, qty, price)
+	);
+
 	const VITAMINS_CATEGORY = PARTICULAR_CATEGORIES.find((c) => /med|vit/i.test(String(c)));
 
 	function select(id: string) {
@@ -66,62 +62,56 @@
 		schedule = null;
 		qty = {};
 
-		const batch = data.batches.find((b: any) => b.id === id);
-		const g = batch ? farmGroupOf(batch.farm.type) : null;
-		const cols = g ? ((data.memory as any)?.[g] ?? []) : [];
+		const batch = batches.find((b: any) => b.id === id); // ← was data.batches
+		const farmGroup = batch ? farmGroupOf(batch.farm.type) : null;
+		const columns = farmGroup ? (data.memory?.[farmGroup] ?? []) : [];
 
-		price = Object.fromEntries(cols.map((c: any) => [c.id, c.price ? String(c.price) : '']));
+		price = Object.fromEntries(columns.map((c: any) => [c.id, c.price ? String(c.price) : '']));
 	}
 
 	// --------------------------------------------------
-	// PARTICULARS MEMORY FETCH
+	// PARTICULARS MEMORY
 	// --------------------------------------------------
 
 	const selectedMemoryId = $derived(selectedBatch?.farm?.particular_id ?? null);
 
 	const memoryCacheKey = $derived.by(() => {
 		if (!selectedMemoryId) return null;
-
 		const volume = selectedBatch?.volume ?? 0;
 		const code = selectedFarm?.code ?? '';
-
 		return `${selectedMemoryId}-${volume}-${code}`;
 	});
 
-	let memoryCache = $state({});
+	let memoryCache = $state<Record<string, any>>({});
 	let loadingMemory = $state(false);
 	let memoryError = $state<string | null>(null);
 
 	$effect(() => {
 		const id = selectedMemoryId;
 		const key = memoryCacheKey;
-
-		if (!id || !key) return;
-		// console.log('Memory from data.memory', data.memory?.[group]);
-
-		//@ts-ignore
-		if (memoryCache[key]) return;
+		if (!id || !key || memoryCache[key]) return;
 
 		const volume = selectedBatch?.volume ?? 0;
 		const code = selectedFarm?.code ?? '';
+		const type = selectedFarm?.type ?? '';
 		let cancelled = false;
 
 		loadingMemory = true;
 		memoryError = null;
 
-		fetch(`/api/particular-memory/${id}?volume=${volume}&code=${encodeURIComponent(code)}`)
-			.then(async (res) => {
+		fetch(
+			`/api/particular-memory/${id}?volume=${volume}&code=${encodeURIComponent(code)}&type=${encodeURIComponent(type)}`
+		)
+			.then(async (r) => {
 				if (cancelled) return null;
-
-				if (!res.ok) {
-					throw new Error(res.status === 404 ? 'Memory not found' : 'Failed to load memory');
+				if (!r.ok) {
+					throw new Error(r.status === 404 ? 'Memory not found' : 'Failed to load memory');
 				}
-
-				return res.json();
+				return r.json();
 			})
-			.then((mem) => {
-				if (!cancelled && mem) {
-					memoryCache = { ...memoryCache, [key]: mem };
+			.then((memory) => {
+				if (!cancelled && memory) {
+					memoryCache = { ...memoryCache, [key]: memory };
 				}
 			})
 			.catch((err) => {
@@ -136,166 +126,208 @@
 		};
 	});
 
-	//@ts-ignore
 	const selectedMemory = $derived(memoryCacheKey ? (memoryCache[memoryCacheKey] ?? null) : null);
+	const memoryFeeds = $derived(selectedMemory?.particulars?.feeds ?? null);
 
 	// --------------------------------------------------
-	// FEED QUANTITY
+	// APPROVED SNAPSHOT (loaded when the batch is locked)
 	// --------------------------------------------------
 
-	const feedQuantity = $derived.by(() => {
-		let qty = 0;
+	const currentPlacement = $derived(selectedBatch?.budgetPlacement ?? null);
+	const isAlreadyApproved = $derived(currentPlacement?.status === 'approved');
 
-		for (const i of selectedMemory?.items ?? []) {
-			const itemName = i.particularName ?? i.particular?.name ?? '';
-			const isFeed = i.particularCategory === FEED_CATEGORY || !!parseFeed(itemName);
-			if (!isFeed) continue;
+	const approvedAtFormatted = $derived(
+		currentPlacement?.approvedAt ? new Date(currentPlacement.approvedAt).toLocaleString() : null
+	);
 
-			qty += Number(i.resolvedQty) || 0;
+	let approvedSnapshot = $state<any>(null);
+	let loadingSnapshot = $state(false);
+	let snapshotError = $state<string | null>(null);
+
+	$effect(() => {
+		if (!isAlreadyApproved || !selectedBatch?.id) {
+			approvedSnapshot = null;
+			snapshotError = null;
+			return;
 		}
 
-		return qty;
-	});
+		let cancelled = false;
+		loadingSnapshot = true;
+		snapshotError = null;
 
-	// --------------------------------------------------
-	// CATEGORY TOTALS
-	// --------------------------------------------------
+		fetch(`/api/budget-placement/${selectedBatch.id}/snapshot`)
+			.then(async (r) => {
+				if (cancelled) return null;
+				if (!r.ok) {
+					throw new Error(r.status === 404 ? 'Snapshot not found' : 'Failed to load snapshot');
+				}
+				return r.json();
+			})
+			.then((data) => {
+				if (!cancelled) approvedSnapshot = data;
+			})
+			.catch((err) => {
+				if (!cancelled) snapshotError = err.message;
+			})
+			.finally(() => {
+				if (!cancelled) loadingSnapshot = false;
+			});
 
-	const categoryTotals = $derived.by(() => {
-		const totals = Object.fromEntries(PARTICULAR_CATEGORIES.map((c) => [c, 0]));
-
-		for (const i of selectedMemory?.items ?? []) {
-			const category = i.particularCategory;
-			if (Object.hasOwn(totals, category)) {
-				totals[category] += computeAmount(i);
-			}
-		}
-
-		const truckingAmount = feedQuantity * feedRates.trucking;
-		const laborAmount = feedQuantity * feedRates.labor;
-
-		const othersCategory = PARTICULAR_CATEGORIES.find(
-			(c) => String(c).trim().toUpperCase() === 'OTHERS'
-		);
-
-		if (othersCategory) {
-			totals[othersCategory] += truckingAmount + laborAmount;
-		}
-
-		if (VITAMINS_CATEGORY) {
-			totals[VITAMINS_CATEGORY] += vitaminsSummary.totalAmount;
-		}
-
-		return totals;
-	});
-
-	const grandTotal = $derived(Object.values(categoryTotals).reduce((a, b) => a + b, 0));
-
-	// --------------------------------------------------
-	// FEEDS SUMMARY DATA
-	// --------------------------------------------------
-
-	const feeds = $derived.by(() => {
-		const map = new Map();
-
-		for (const i of selectedMemory?.items ?? []) {
-			const itemName = i.particularName ?? i.particular?.name ?? 'Unknown';
-			const stage = parseFeed(itemName);
-
-			if (!stage && i.particularCategory !== FEED_CATEGORY) continue;
-
-			const key = stage ? stage.key : itemName;
-
-			const row = map.get(key) ?? {
-				name: stage ? toTitle(stage.key) : itemName,
-				type: stage?.type ?? null,
-				typeIdx: stage?.typeIdx ?? 999,
-				num: stage?.num ?? 0,
-				qty: 0,
-				amount: 0
-			};
-
-			row.qty += Number(i.resolvedQty) || 0;
-			row.amount += computeAmount(i);
-
-			map.set(key, row);
-		}
-
-		const rows = [...map.values()].sort(
-			(a, b) => a.typeIdx - b.typeIdx || a.num - b.num || a.name.localeCompare(b.name)
-		);
-
-		const qty = rows.reduce((s, r) => s + r.qty, 0);
-		const amount = rows.reduce((s, r) => s + r.amount, 0);
-		const volume = Number(selectedBatch?.volume) || 0;
-
-		const detailed = rows.map((r) => ({
-			...r,
-			avgPrice: r.qty ? r.amount / r.qty : 0,
-			pctOfFeeds: amount ? (r.amount / amount) * 100 : 0,
-			perChick: volume ? r.amount / volume : 0
-		}));
-
-		const groupMap = new Map();
-
-		for (const r of detailed) {
-			const gKey = r.type ?? 'other';
-
-			const g = groupMap.get(gKey) ?? {
-				key: gKey,
-				label: r.type ? toTitle(r.type) : 'Other Feeds',
-				typeIdx: r.typeIdx,
-				rows: [],
-				qty: 0,
-				amount: 0
-			};
-
-			g.rows.push(r);
-			g.qty += r.qty;
-			g.amount += r.amount;
-
-			groupMap.set(gKey, g);
-		}
-
-		const feedGroups = [...groupMap.values()]
-			.sort((a, b) => a.typeIdx - b.typeIdx)
-			.map((g) => ({ ...g, perChick: volume ? g.amount / volume : 0 }));
-
-		const extraRows = [
-			{ name: 'Feeds Trucking', rate: feedRates.trucking },
-			{ name: 'Feeds Labor', rate: feedRates.labor }
-		].map((e) => {
-			const amt = qty * e.rate;
-			return {
-				name: e.name,
-				qty,
-				avgPrice: e.rate,
-				amount: amt,
-				perChick: volume ? amt / volume : 0
-			};
-		});
-
-		const extraAmount = extraRows.reduce((s, r) => s + r.amount, 0);
-		const grandAmount = amount + extraAmount;
-
-		return {
-			rows: detailed,
-			feedGroups,
-			extraRows,
-			extraAmount,
-			extraPerChick: volume ? extraAmount / volume : 0,
-			qty,
-			amount,
-			perChick: volume ? amount / volume : 0,
-			grandAmount,
-			grandPerChick: volume ? grandAmount / volume : 0,
-			pctOfBudget: grandTotal ? (grandAmount / grandTotal) * 100 : 0
+		return () => {
+			cancelled = true;
 		};
 	});
 
-	$effect(() => {
-		console.log(group);
-		console.log(selectedFarm);
+	// --------------------------------------------------
+	// TOTALS (particulars + vitamins)
+	// --------------------------------------------------
+
+	// Vitamins side — derived from the medication computation
+	const vitaminsRows = $derived((vitaminsSummary?.rows ?? []) as Array<{ amount?: number }>);
+	const vitaminsGrand = $derived(vitaminsRows.reduce((s, v) => s + (Number(v.amount) || 0), 0));
+	const vitaminsPerBird = $derived(
+		(selectedBatch?.volume ?? 0) > 0 ? vitaminsGrand / selectedBatch.volume : 0
+	);
+
+	// Particulars side — derived from the memory
+	const particularsGrand = $derived.by(() => {
+		const blocks = (selectedMemory?.particulars as any)?.blocks ?? [];
+		return blocks.reduce((s: number, b: any) => s + (Number(b.grand) || 0), 0);
+	});
+
+	const particularsPerBird = $derived(
+		Number((selectedMemory?.particulars as any)?.overallPerBird) || 0
+	);
+
+	const particularsByCategory = $derived.by(() => {
+		const map: Record<string, number> = {};
+		const blocks = (selectedMemory?.particulars as any)?.blocks ?? [];
+		for (const block of blocks) {
+			for (const [cat, amt] of Object.entries(block.totals ?? {})) {
+				map[cat] = (map[cat] ?? 0) + (Number(amt) || 0);
+			}
+		}
+		return map;
+	});
+
+	// Combined — what the user actually sees on screen
+	const combinedGrand = $derived(particularsGrand + vitaminsGrand);
+	const combinedPerBird = $derived(particularsPerBird + vitaminsPerBird);
+	const combinedByCategory = $derived.by(() => {
+		const map = { ...particularsByCategory };
+		if (VITAMINS_CATEGORY && vitaminsGrand) {
+			map[VITAMINS_CATEGORY] = (map[VITAMINS_CATEGORY] ?? 0) + vitaminsGrand;
+		}
+		return map;
+	});
+
+	// --------------------------------------------------
+	// APPROVAL
+	// --------------------------------------------------
+
+	let approving = $state(false);
+	let approveError = $state<string | null>(null);
+
+	const canApprove = $derived(
+		!!selectedBatch &&
+			!!selectedFarm &&
+			!!selectedMemory?.items?.length &&
+			!!schedule &&
+			!isAlreadyApproved
+	);
+
+	async function handleApprove() {
+		if (!selectedBatch || !selectedFarm || !schedule) return;
+
+		approving = true;
+		approveError = null;
+
+		const snapshot: BudgetPlacementSnapshot = $state.snapshot({
+			schemaVersion: 1,
+			approvedAt: new Date().toISOString(),
+
+			batchId: selectedBatch.id,
+			farmId: selectedFarm.id,
+			memoryId: selectedMemoryId,
+			memoryCacheKey,
+
+			batch: selectedBatch,
+			farm: selectedFarm,
+			farmGroup: group,
+			volume: selectedBatch.volume ?? 0,
+			dateSet: selectedBatch.dateSet,
+
+			memory: selectedMemory,
+			particulars: selectedMemory?.particulars ?? null,
+			feeds: memoryFeeds,
+
+			vitamins: vitaminsRows as any,
+			vitaminsCategory: VITAMINS_CATEGORY ?? null,
+
+			medication: {
+				schedule,
+				qty: { ...qty },
+				price: { ...price },
+				columns: group ? (data.memory?.[group] ?? []) : []
+			},
+
+			totals: {
+				grand: combinedGrand,
+				perBirdGrand: combinedPerBird,
+				byCategory: combinedByCategory
+			}
+		});
+
+		try {
+			const res = await fetch(`/api/budget-placement/${selectedBatch.id}/approved`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(snapshot)
+			});
+
+			if (res.status === 409) {
+				toast.error('This budget was already approved.');
+				await invalidateAll();
+				return;
+			}
+
+			if (!res.ok) {
+				const message = await res.text().catch(() => '');
+				throw new Error(message || 'Failed to approve budget placement');
+			}
+
+			toast.success('Budget Approved!');
+			await invalidateAll();
+		} catch (err) {
+			const message = err instanceof Error ? err.message : 'Something went wrong';
+			approveError = message;
+			toast.error(message);
+		} finally {
+			approving = false;
+		}
+	}
+
+	// --------------------------------------------------
+	// DEBUG (remove in production)
+	// --------------------------------------------------
+
+	$inspect({
+		canApprove,
+		hasBatch: !!selectedBatch,
+		hasFarm: !!selectedFarm,
+		hasItems: !!selectedMemory?.items?.length,
+		hasSchedule: !!schedule,
+		isAlreadyApproved
+	}).with((type, v) => {
+		const failing = Object.entries(v)
+			.filter(([k, val]) => k !== 'canApprove' && val === false)
+			.map(([k]) => k);
+
+		console.log(
+			`[canApprove=${v.canApprove}]`,
+			failing.length ? `❌ failing: ${failing.join(', ')}` : '✅ all pass',
+			v
+		);
 	});
 </script>
 
@@ -317,24 +349,36 @@
 				</div>
 			</div>
 
-			<div class="flex items-center gap-3">
+			<div class="flex flex-wrap items-center gap-3">
 				<BatchSelector {groups} {selectedBatch} {selectedFarm} onSelect={select} />
+
+				{#if isAlreadyApproved}
+					<span
+						class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-emerald-700 uppercase"
+					>
+						<Lock class="size-3" />
+						Approved · Locked
+					</span>
+				{:else if selectedBatch}
+					<span
+						class="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-stone-50 px-2.5 py-1 text-[10px] font-semibold tracking-wider text-stone-500 uppercase"
+					>
+						<ShieldAlert class="size-3" />
+						Not approved
+					</span>
+				{/if}
+
 				{#if selectedBatch && selectedFarm && selectedMemory?.items?.length}
-					<ParticularPrintDialog
+					<NewPrintDialog
+						batch={selectedBatch}
 						farm={selectedFarm}
-						batchId={selectedBatch.id}
-						batchNumber={selectedBatch.batchNumber}
-						batchDateSet={selectedBatch.dateSet}
-						dateSet={selectedBatch.dateSet}
-						volume={selectedBatch.volume}
-						birdcount={selectedBatch.volume}
-						type={selectedFarm.type}
-						memory={selectedMemory}
-						vitamins={vitaminsSummary.rows}
-						vitaminsCategory={VITAMINS_CATEGORY}
-						{feeds}
-						{categoryTotals}
-						{grandTotal}
+						memory={approvedSnapshot?.snapshot?.memory ?? selectedMemory}
+						memoryId={selectedMemoryId}
+						feeds={approvedSnapshot?.snapshot?.feeds ?? memoryFeeds}
+						vitamins={approvedSnapshot?.snapshot?.vitamins ?? vitaminsSummary.rows}
+						vitaminsCategory={approvedSnapshot?.snapshot?.vitaminsCategory ?? VITAMINS_CATEGORY}
+						loading={loadingMemory}
+						error={memoryError}
 					/>
 				{/if}
 			</div>
@@ -344,31 +388,56 @@
 		{#if selectedBatch && selectedFarm}
 			<BatchDetails batch={selectedBatch} farm={selectedFarm} />
 
-			<!-- PARTICULARS MEMORY -->
-			{#if selectedMemoryId}
+			{#if isAlreadyApproved && loadingSnapshot}
+				<div
+					class="flex items-center justify-center rounded-lg border border-stone-200 bg-white px-4 py-12 text-xs text-stone-500"
+				>
+					Loading approved snapshot…
+				</div>
+			{:else if isAlreadyApproved && snapshotError}
+				<div class="rounded-lg border border-red-200 bg-red-50/60 px-4 py-3 text-xs text-red-700">
+					Failed to load approved snapshot: {snapshotError}
+				</div>
+			{:else if isAlreadyApproved && approvedSnapshot?.snapshot}
+				{@const snap = approvedSnapshot.snapshot}
+
 				<ParticularsTable
-					birdcount={selectedBatch?.volume ?? 0}
+					birdcount={snap.volume}
+					memory={snap.memory}
+					particulars={snap.particulars}
+					vitamins={snap.vitamins}
+					vitaminsCategory={snap.vitaminsCategory}
+					dateSet={snap.dateSet}
+					loading={false}
+					error={null}
+				/>
+
+				{#if snap.feeds}
+					<FeedsSummaryB
+						feeds={snap.feeds}
+						volume={snap.feeds.volume}
+						type={snap.farm?.type ?? selectedFarm.type}
+						particulars={snap.particulars}
+					/>
+				{/if}
+			{:else if selectedMemoryId}
+				<ParticularsTable
+					birdcount={selectedBatch.volume ?? 0}
 					memory={selectedMemory}
+					particulars={selectedMemory?.particulars}
 					vitamins={vitaminsSummary.rows}
 					vitaminsCategory={VITAMINS_CATEGORY}
 					dateSet={selectedBatch.dateSet}
-					//@ts-ignore
-					medications={data.memory?.[group] ?? []}
-					{categoryTotals}
-					{grandTotal}
-					{feeds}
 					loading={loadingMemory}
 					error={memoryError}
-					totalPerChick={feedsTotalPerChick}
 				/>
 
-				<!-- FEEDS SUMMARY -->
-				{#if selectedMemory?.items?.length && feeds.rows.length}
-					<FeedsSummary
-						{feeds}
+				{#if memoryFeeds}
+					<FeedsSummaryB
+						feeds={memoryFeeds}
+						volume={memoryFeeds.volume}
 						type={selectedFarm.type}
-						volume={selectedBatch.volume}
-						bind:totalPerChick={feedsTotalPerChick}
+						particulars={selectedMemory?.particulars}
 					/>
 				{/if}
 			{/if}
@@ -380,8 +449,67 @@
 				Choose a chick batch above to generate its medication guide.
 			</p>
 		{/if}
+
+		<!-- APPROVAL -->
+		{#if selectedBatch && selectedFarm && selectedMemory?.items?.length}
+			{#if approveError}
+				<p class="rounded-lg border border-red-200 bg-red-50/60 px-3 py-2 text-xs text-red-700">
+					{approveError}
+				</p>
+			{/if}
+
+			{#if isAlreadyApproved}
+				<!-- Locked banner -->
+				<div
+					class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-emerald-200 bg-emerald-50/60 px-4 py-3"
+				>
+					<div class="flex items-start gap-3">
+						<div
+							class="flex size-9 shrink-0 items-center justify-center rounded-full bg-emerald-100"
+						>
+							<ShieldCheck class="size-4.5 text-emerald-700" />
+						</div>
+
+						<div class="text-xs">
+							<p class="flex items-center gap-1.5 font-semibold text-emerald-900">
+								Budget already approved
+								<span
+									class="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold tracking-wider text-emerald-700 uppercase"
+								>
+									<Lock class="size-2.5" /> Locked
+								</span>
+							</p>
+							<p class="mt-0.5 text-emerald-800/80">
+								Document <span class="font-mono">{currentPlacement?.documentId}</span>
+								{#if approvedAtFormatted}
+									· approved {approvedAtFormatted}
+								{/if}
+							</p>
+							<p class="mt-1 text-[11px] text-emerald-700/70">
+								This budget is locked. Editing qty, price, or the batch is disabled. To revise, void
+								the record from the placements list first.
+							</p>
+						</div>
+					</div>
+
+					<a
+						href="/budget-placement/{currentPlacement?.documentId}"
+						class="rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-gray-100"
+					>
+						View record →
+					</a>
+				</div>
+			{:else}
+				<BudgetApprovalFooter
+					isPending={approving}
+					disabled={!canApprove}
+					onApprove={handleApprove}
+				/>
+			{/if}
+		{/if}
 	</div>
 
+	<!-- HIDDEN MEDICATION COMPUTATION -->
 	<div class="hidden">
 		{#if selectedBatch && selectedFarm && group}
 			{#key selectedBatch.id}

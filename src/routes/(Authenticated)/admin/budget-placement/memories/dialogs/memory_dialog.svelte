@@ -5,6 +5,7 @@
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { LayersIcon, AlertCircleIcon, LoaderCircleIcon } from '@lucide/svelte';
 	import type { ParticularMemory, ParticularMemoryInput } from '#lib/types/particulars.ts';
+	import * as Select from '#lib/components/ui/select/index.ts';
 
 	let {
 		open = $bindable(false),
@@ -18,19 +19,29 @@
 
 	let name = $state('');
 	let notes = $state('');
+	let type = $state<MemoryType>('standard');
 	let saving = $state(false);
 	let submitError = $state('');
+
+	const MEMORY_TYPES = [
+		{ value: 'brooding', label: 'Brooding' },
+		{ value: 'standard', label: 'Standard' }
+	] as const;
+
+	type MemoryType = (typeof MEMORY_TYPES)[number]['value'];
 
 	$effect(() => {
 		if (open) {
 			name = item?.name ?? '';
 			notes = item?.notes ?? '';
+			type = (item?.type as MemoryType) ?? 'standard';
 			submitError = '';
 		}
 	});
 
 	const isEdit = $derived(item !== null);
 	const canSave = $derived(name.trim() !== '');
+	const typeLabel = $derived(MEMORY_TYPES.find((t) => t.value === type)?.label ?? 'Select type');
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -38,7 +49,7 @@
 		saving = true;
 		submitError = '';
 		try {
-			await onsave({ id: item?.id, name: name.trim(), notes: notes.trim() });
+			await onsave({ id: item?.id, name: name.trim(), notes: notes.trim(), type });
 			open = false;
 		} catch (err) {
 			submitError = err instanceof Error ? err.message : 'Could not save memory.';
@@ -74,6 +85,23 @@
 						class="h-10"
 					/>
 				</div>
+
+				<div class="space-y-1.5">
+					<Label for="memoryType" class="text-sm font-medium text-gray-700">
+						Type <span class="text-red-600">*</span>
+					</Label>
+					<Select.Root type="single" bind:value={type}>
+						<Select.Trigger id="memoryType" class="h-10 w-full">
+							{typeLabel}
+						</Select.Trigger>
+						<Select.Content>
+							{#each MEMORY_TYPES as t (t.value)}
+								<Select.Item value={t.value} label={t.label}>{t.label}</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+
 				<div class="space-y-1.5">
 					<Label for="memoryNotes" class="text-sm font-medium text-gray-700">
 						Notes <span class="text-gray-400">(optional)</span>

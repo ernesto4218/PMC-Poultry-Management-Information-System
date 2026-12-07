@@ -21,8 +21,10 @@
 				</p>
 				<div class="mt-1 flex items-center gap-2">
 					<span class="text-sm font-semibold {TEXT[store.tone]}">
-						{store.totalBags}
-						<span class="text-xs font-normal text-gray-500">/ {store.capacity} bags</span>
+						{Math.round(store.totalBags)}
+						<span class="text-xs font-normal text-gray-500"
+							>/ {Math.round(store.capacity)} bags</span
+						>
 					</span>
 					<div class="h-1.5 w-32 overflow-hidden rounded-full bg-gray-200">
 						<div

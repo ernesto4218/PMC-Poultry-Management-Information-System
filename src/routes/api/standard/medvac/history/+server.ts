@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { StandardMedVacService } from '#lib/services/standardsmedvac.services.ts';
+import { StandardMedVacService } from '#lib/server/services/standardsmedvac.services.ts';
 
 export const GET: RequestHandler = async ({ url }) => {
 	const id = url.searchParams.get('id');

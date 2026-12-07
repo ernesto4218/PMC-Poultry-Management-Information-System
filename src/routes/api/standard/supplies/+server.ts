@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { StandardSuppliesService } from '#lib/services/standardssupplies.services.ts';
+import { StandardSuppliesService } from '#lib/server/services/standardssupplies.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not save the item.';

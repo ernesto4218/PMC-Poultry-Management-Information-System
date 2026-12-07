@@ -5,7 +5,7 @@
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import { TruckIcon, ReceiptIcon, MessageSquareTextIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import { toast } from 'svelte-sonner';
 
 	let {

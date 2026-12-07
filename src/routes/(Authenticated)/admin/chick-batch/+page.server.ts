@@ -1,7 +1,7 @@
 // src/routes/admin/chick-batches/+page.server.ts
 import type { PageServerLoad } from './$types';
-import { ChickBatchService } from '#lib/services/chick-batches.services.ts';
-import { FarmService } from '#lib/services/farm.services.ts';
+import { ChickBatchService } from '#lib/server/services/chick-batches.services.ts';
+import { FarmService } from '#lib/server/services/farm.services.ts';
 
 export const load: PageServerLoad = async () => {
 	try {

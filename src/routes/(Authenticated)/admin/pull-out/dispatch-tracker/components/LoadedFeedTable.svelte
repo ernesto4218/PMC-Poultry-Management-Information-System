@@ -3,7 +3,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Badge } from '#lib/components/ui/badge/index.js';
 	import { PencilLineIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import { pillCls, thCls } from '../dispatch-utils.ts';
 
 	let {
@@ -11,7 +11,8 @@
 		onedit
 	}: {
 		trip: TrackedDispatch;
-		onedit: (trip: TrackedDispatch) => void;
+		/** Optional — hide the "Edit details" button when used inside a dialog. */
+		onedit?: (trip: TrackedDispatch) => void;
 	} = $props();
 </script>
 
@@ -21,15 +22,17 @@
 			Loaded feed
 			<span class="ml-1 font-mono text-xs font-normal text-gray-400">{trip.items.length}</span>
 		</h4>
-		<Button
-			variant="ghost"
-			size="sm"
-			class="h-7 text-xs font-semibold text-red-700 hover:bg-red-50 hover:text-red-800"
-			onclick={() => onedit(trip)}
-		>
-			<PencilLineIcon class="mr-1.5 h-3.5 w-3.5" />
-			Edit details
-		</Button>
+		{#if onedit}
+			<Button
+				variant="ghost"
+				size="sm"
+				class="h-7 text-xs font-semibold text-red-700 hover:bg-red-50 hover:text-red-800"
+				onclick={() => onedit(trip)}
+			>
+				<PencilLineIcon class="mr-1.5 h-3.5 w-3.5" />
+				Edit details
+			</Button>
+		{/if}
 	</div>
 
 	{#if trip.items.length === 0}

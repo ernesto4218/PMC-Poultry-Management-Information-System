@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { ParticularsService } from '#lib/services/particulars.services.ts';
+import { ParticularsService } from '#lib/server/services/particulars.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not save particular.';

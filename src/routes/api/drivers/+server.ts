@@ -1,4 +1,4 @@
-import { DriverService } from '#lib/services/drivers.services.ts';
+import { DriverService } from '#lib/server/services/drivers.services.ts';
 import { json } from '@sveltejs/kit';
 
 export const POST = async ({ request }) => {

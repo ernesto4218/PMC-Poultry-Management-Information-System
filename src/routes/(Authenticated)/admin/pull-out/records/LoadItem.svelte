@@ -67,8 +67,8 @@
 			<Input
 				type="number"
 				min="0"
-				max={row.remainingQty}
-				value={qty}
+				max={Math.round(row.remainingQty)}
+				value={Math.round(qty)}
 				class="h-9 w-20 text-right text-sm {stockWarn ? 'border-rose-400 text-rose-700' : ''}"
 				oninput={(e) => onqty(Number((e.target as HTMLInputElement).value))}
 			/>

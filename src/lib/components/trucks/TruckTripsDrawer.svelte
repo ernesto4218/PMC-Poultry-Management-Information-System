@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { fly, fade } from 'svelte/transition';
 	import { XIcon, TruckIcon, RouteIcon } from '@lucide/svelte';
-	import type { TruckAssignment, TruckTrip } from '#lib/services/trucks.services.ts';
+	import type { TruckAssignment, TruckTrip } from '#lib/server/services/trucks.services.ts';
 	import TripHistoryItem from './TripHistoryItem.svelte';
 
 	let { open = $bindable(false), truck = null }: { open: boolean; truck: TruckAssignment | null } =

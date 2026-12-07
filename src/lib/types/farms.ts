@@ -5,6 +5,7 @@ export interface Farm {
 	address: string; // Address
 	type: string;
 	staff: number;
+	brooding: number;
 	volume: number; // Volume
 	particularsMemoryId: string | null;
 }
@@ -20,6 +21,7 @@ export const emptyFarmForm = (): FarmForm => ({
 	type: '',
 	volume: 0,
 	staff: 0,
+	brooding: 0,
 	particularsMemoryId: ''
 });
 

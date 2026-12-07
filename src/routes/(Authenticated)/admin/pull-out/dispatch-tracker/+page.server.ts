@@ -1,4 +1,7 @@
-import { listTrackedDispatches, updateDispatchDelivery } from '#lib/services/dispatch.service.ts';
+import {
+	listTrackedDispatches,
+	updateDispatchDelivery
+} from '#lib/server/services/dispatch.service.ts';
 import { fail } from '@sveltejs/kit';
 
 export const load = async () => {

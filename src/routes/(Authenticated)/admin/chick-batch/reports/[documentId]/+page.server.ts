@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
-import { ChickBatchReportService } from '#lib/services/chick-batch-reports.services.ts';
+import { ChickBatchReportService } from '#lib/server/services/chick-batch-reports.services.ts';
 
 export const load: PageServerLoad = async ({ params }) => {
 	const row = await ChickBatchReportService.getByDocumentId(params.documentId);

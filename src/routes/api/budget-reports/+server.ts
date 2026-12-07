@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { BudgetReportService } from '#lib/services/budget-report.service.ts';
+import { BudgetReportService } from '#lib/server/services/budget-report.service.ts';
 
 // Mirror whatever auth check your /api/medication-reports endpoint does.
 export const POST = async ({ request, locals }) => {

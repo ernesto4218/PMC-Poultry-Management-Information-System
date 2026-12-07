@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { AlertTriangleIcon } from '@lucide/svelte';
-	import type { DispatchConflicts } from '#lib/services/trucks.services.ts';
+	import type { DispatchConflicts } from '#lib/server/services/trucks.services.ts';
 
 	let {
 		conflicts,

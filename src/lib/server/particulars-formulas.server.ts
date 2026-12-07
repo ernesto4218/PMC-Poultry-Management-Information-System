@@ -1,6 +1,6 @@
-import { FarmService } from '#lib/services/farm.services.ts';
-import { registerQtyFormula } from '#lib/services/particulars-memories.services.ts';
-// import { StaffService } from '#lib/services/staff.services.ts'; // future
+import { FarmService } from '#lib/server/services/farm.services.ts';
+import { registerQtyFormula } from '#lib/server/services/particulars-memories.services.ts';
+// import { StaffService } from '#lib/server/services/staff.services.ts'; // future
 
 // Round UP to 1 decimal place: 1.75 → 1.8, 1.7 → 1.7, 1.71 → 1.8.
 // The -1e-9 absorbs float drift (e.g. 1.7 * 10 = 17.000000000000002)
@@ -31,6 +31,39 @@ export function registerParticularsFormulas() {
 		return 40500;
 	});
 
+	registerQtyFormula('harvest-allowance-netvolume', async (_params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (farm.type === 'CCS') {
+			const less = farm.volume * 0.035;
+			const netvalue = farm.volume - less;
+			// const value = roundUpTo1((netvalue * 8) / 1000);
+			const value = netvalue;
+
+			if (!Number.isFinite(value) || value < 0) {
+				throw new Error(`Invalid volume for farm code "${code}".`);
+			}
+			return value;
+		} else if (farm.type === 'CON') {
+			const less = farm.volume * 0.05;
+			const netvalue = farm.volume - less;
+			// const value = roundUpTo1((netvalue * 8) / 1000);
+			const value = netvalue;
+
+			if (!Number.isFinite(value) || value < 0) {
+				throw new Error(`Invalid volume for farm code "${code}".`);
+			}
+			return value;
+		} else {
+			throw new Error('Invalid Farm Type.');
+		}
+	});
+
 	registerQtyFormula('harvest-allowance-default-49500', async (_params, ctx) => {
 		return 49500;
 	});
@@ -48,6 +81,26 @@ export function registerParticularsFormulas() {
 
 		// Staff is a count of people → keep whole number.
 		const value = Math.ceil(Number(farmRecord.staff));
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid staff value for farm code "${code}".`);
+		}
+
+		return value;
+	});
+
+	registerQtyFormula('brooding-staff-value', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		if (!code) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		const farmRecord = await FarmService.getFarmStaffInfoByCode(code);
+		if (!farmRecord) {
+			throw new Error(`No farm found for code "${code}".`);
+		}
+
+		// Staff is a count of people → keep whole number.
+		const value = Math.ceil(Number(farmRecord.brooding));
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid staff value for farm code "${code}".`);
 		}
@@ -125,6 +178,31 @@ export function registerParticularsFormulas() {
 		// }
 
 		const value = roundUpTo1((farm.volume / 1000) * 25);
+
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid volume for farm code "${code}".`);
+		}
+		return value;
+	});
+
+	registerQtyFormula('rice-hull-(10xvolume)/1000', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (!code) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		// const farm = await FarmService.getFarmByCode(code);
+		// if (!farm) {
+		// 	throw new Error(`No farm found with code "${code}".`);
+		// }
+
+		const value = (10 * farm.volume) / 1000;
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
@@ -272,7 +350,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.0175;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 2) / 1000);
+			// const value = roundUpTo1((netvalue * 2) / 1000);
+			const value = Math.ceil((netvalue * 2) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -282,7 +361,8 @@ export function registerParticularsFormulas() {
 			const less = farm.volume * 0.025;
 			const netvalue = farm.volume - less;
 
-			const value = roundUpTo1((netvalue * 2) / 1000);
+			// const value = roundUpTo1((netvalue * 2) / 1000);
+			const value = Math.ceil((netvalue * 2) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -309,7 +389,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.0175;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 6) / 1000);
+			// const value = roundUpTo1((netvalue * 6) / 1000);
+			const value = Math.ceil((netvalue * 6) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -318,7 +399,8 @@ export function registerParticularsFormulas() {
 		} else if (farm.type === 'CON') {
 			const less = farm.volume * 0.025;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 6) / 1000);
+			// const value = roundUpTo1((netvalue * 6) / 1000);
+			const value = Math.ceil((netvalue * 6) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -341,7 +423,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.035;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 2) / 1000);
+			// const value = roundUpTo1((netvalue * 2) / 1000);
+			const value = Math.ceil((netvalue * 2) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -350,7 +433,8 @@ export function registerParticularsFormulas() {
 		} else if (farm.type === 'CON') {
 			const less = farm.volume * 0.05;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 2) / 1000);
+			// const value = roundUpTo1((netvalue * 2) / 1000);
+			const value = Math.ceil((netvalue * 2) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -372,7 +456,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.035;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 8) / 1000);
+			// const value = roundUpTo1((netvalue * 8) / 1000);
+			const value = Math.ceil((netvalue * 8) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -381,7 +466,8 @@ export function registerParticularsFormulas() {
 		} else if (farm.type === 'CON') {
 			const less = farm.volume * 0.05;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 8) / 1000);
+			// const value = roundUpTo1((netvalue * 8) / 1000);
+			const value = Math.ceil((netvalue * 8) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -403,7 +489,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.035;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 8.7) / 1000);
+			// const value = roundUpTo1((netvalue * 8.7) / 1000);
+			const value = Math.ceil((netvalue * 8.7) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -412,7 +499,8 @@ export function registerParticularsFormulas() {
 		} else if (farm.type === 'CON') {
 			const less = farm.volume * 0.05;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 8.7) / 1000);
+			// const value = roundUpTo1((netvalue * 8.7) / 1000);
+			const value = Math.ceil((netvalue * 8.7) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -437,7 +525,31 @@ export function registerParticularsFormulas() {
 
 		const lessmty5 = farm.volume * 0.05;
 		const netvalue = farm.volume - lessmty5;
-		const value = roundUpTo1((netvalue * 7.1) / 1000);
+		// const value = roundUpTo1((netvalue * 7.1) / 1000);
+		const value = Math.ceil((netvalue * 7.1) / 1000);
+
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid volume for farm code "${code}".`);
+		}
+		return value;
+	});
+
+	registerQtyFormula('grower-(net-volume x 7.2)/1000)', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (!code) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		const lessmty5 = farm.volume * 0.05;
+		const netvalue = farm.volume - lessmty5;
+		// const value = roundUpTo1((netvalue * 7.1) / 1000);
+		const value = Math.ceil((netvalue * 7.2) / 1000);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
@@ -456,7 +568,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.035;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 3.9) / 1000);
+			// const value = roundUpTo1((netvalue * 3.9) / 1000);
+			const value = Math.ceil((netvalue * 3.9) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -465,7 +578,8 @@ export function registerParticularsFormulas() {
 		} else if (farm.type === 'CON') {
 			const less = farm.volume * 0.05;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 3.9) / 1000);
+			// const value = roundUpTo1((netvalue * 3.9) / 1000);
+			const value = Math.ceil((netvalue * 3.9) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -487,7 +601,8 @@ export function registerParticularsFormulas() {
 		if (farm.type === 'CCS') {
 			const less = farm.volume * 0.035;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 3.8) / 1000);
+			// const value = roundUpTo1((netvalue * 3.8) / 1000);
+			const value = Math.ceil((netvalue * 3.8) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -496,7 +611,72 @@ export function registerParticularsFormulas() {
 		} else if (farm.type === 'CON') {
 			const less = farm.volume * 0.05;
 			const netvalue = farm.volume - less;
-			const value = roundUpTo1((netvalue * 3.8) / 1000);
+			// const value = roundUpTo1((netvalue * 3.8) / 1000);
+			const value = Math.ceil((netvalue * 3.8) / 1000);
+
+			if (!Number.isFinite(value) || value < 0) {
+				throw new Error(`Invalid volume for farm code "${code}".`);
+			}
+			return value;
+		} else {
+			throw new Error('Invalid Farm Type.');
+		}
+	});
+
+	registerQtyFormula('grower-(net-volume x 9.05)/1000)', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (farm.type === 'CCS') {
+			const less = farm.volume * 0.035;
+			const netvalue = farm.volume - less;
+			const value = Math.ceil((netvalue * 9.05) / 1000);
+
+			if (!Number.isFinite(value) || value < 0) {
+				throw new Error(`Invalid volume for farm code "${code}".`);
+			}
+			return value;
+		} else if (farm.type === 'CON') {
+			const less = farm.volume * 0.05;
+			const netvalue = farm.volume - less;
+			// const value = roundUpTo1((netvalue * 3.8) / 1000);
+			const value = Math.ceil((netvalue * 9.05) / 1000);
+
+			if (!Number.isFinite(value) || value < 0) {
+				throw new Error(`Invalid volume for farm code "${code}".`);
+			}
+			return value;
+		} else {
+			throw new Error('Invalid Farm Type.');
+		}
+	});
+
+	registerQtyFormula('grower-(net-volume x 9.1)/1000)', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (farm.type === 'CCS') {
+			const less = farm.volume * 0.035;
+			const netvalue = farm.volume - less;
+			const value = Math.ceil((netvalue * 9.1) / 1000);
+
+			if (!Number.isFinite(value) || value < 0) {
+				throw new Error(`Invalid volume for farm code "${code}".`);
+			}
+			return value;
+		} else if (farm.type === 'CON') {
+			const less = farm.volume * 0.05;
+			const netvalue = farm.volume - less;
+			// const value = roundUpTo1((netvalue * 3.8) / 1000);
+			const value = Math.ceil((netvalue * 9.1) / 1000);
 
 			if (!Number.isFinite(value) || value < 0) {
 				throw new Error(`Invalid volume for farm code "${code}".`);
@@ -540,7 +720,7 @@ export function registerParticularsFormulas() {
 			throw new Error('Missing "code" parameter (farm code).');
 		}
 
-		const value = roundUpTo1(farm.volume / 3000);
+		const value = Math.ceil(farm.volume / 3000);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
@@ -563,6 +743,46 @@ export function registerParticularsFormulas() {
 		const lessmty5 = farm.volume * 0.05;
 		const netvalue = farm.volume - lessmty5;
 		const value = roundUpTo1(farm.volume / 1000);
+
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid volume for farm code "${code}".`);
+		}
+		return value;
+	});
+
+	registerQtyFormula('VACSAFE-(8.5*volume/1000*3.8/100*3+1)', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (!code) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		const value = roundUpTo1(((((8.5 * farm.volume) / 1000) * 3.8) / 100) * 3 + 1);
+
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid volume for farm code "${code}".`);
+		}
+		return value;
+	});
+
+	registerQtyFormula('VACSAFE-(5.3*(volume/1000)*3.8/100*2)', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		if (!code) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		const value = roundUpTo1(((((5.3 * farm.volume) / 1000) * 3.8) / 100) * 2);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
@@ -630,6 +850,27 @@ export function registerParticularsFormulas() {
 		}
 
 		const value = roundUpTo1((18 * farm.volume) / 1000);
+
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid staff value for farm code "${code}".`);
+		}
+
+		return value;
+	});
+
+	registerQtyFormula('brooding-4-14days)', async (params, ctx) => {
+		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+		const farm = await FarmService.getFarmByCode(code);
+
+		if (!farm) {
+			throw new Error(`No farm found with code "${code}".`);
+		}
+
+		if (!code) {
+			throw new Error('Missing "code" parameter (farm code).');
+		}
+
+		const value = 4;
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid staff value for farm code "${code}".`);

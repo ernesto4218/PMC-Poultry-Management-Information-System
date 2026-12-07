@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { ParticularsMemoryService } from '#lib/services/particulars-memories.services.ts';
+import { ParticularsMemoryService } from '#lib/server/services/particulars-memories.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not save memory item.';

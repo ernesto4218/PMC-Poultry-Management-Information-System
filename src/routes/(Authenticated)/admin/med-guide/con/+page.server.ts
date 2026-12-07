@@ -1,8 +1,8 @@
 // src/routes/admin/med-guide/con/+page.server.ts
 import type { PageServerLoad } from './$types';
-import { ChickBatchService } from '#lib/services/chick-batches.services.ts';
-import { StandardMedicineService } from '#lib/services/standardsmedicine.services.ts';
-import { MedicationMemoryService } from '#lib/services/medication-memory.services.ts';
+import { ChickBatchService } from '#lib/server/services/chick-batches.services.ts';
+import { StandardMedicineService } from '#lib/server/services/standardsmedicine.services.ts';
+import { MedicationMemoryService } from '#lib/server/services/medication-memory.services.ts';
 
 export const load: PageServerLoad = async () => {
 	try {

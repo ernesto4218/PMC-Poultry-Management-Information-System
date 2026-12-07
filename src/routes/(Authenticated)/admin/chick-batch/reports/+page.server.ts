@@ -1,4 +1,4 @@
-import { ChickBatchReportService } from '#lib/services/chick-batch-reports.services.ts';
+import { ChickBatchReportService } from '#lib/server/services/chick-batch-reports.services.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {

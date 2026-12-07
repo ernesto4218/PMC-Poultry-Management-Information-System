@@ -3,7 +3,7 @@
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
 	import { SearchIcon, XIcon, ArrowUpIcon, ArrowDownIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import {
 		inputCls,
 		sortLabels,
@@ -59,8 +59,7 @@
 			tone: 'amber'
 		},
 		{ value: 'over' as Focus, label: 'Over capacity', count: stats.over, tone: 'red' },
-		{ value: 'awaiting' as Focus, label: 'Awaiting arrival', count: stats.awaiting, tone: 'sky' },
-		{ value: 'pastdue' as Focus, label: 'Past due', count: stats.pastDue, tone: 'red' }
+		{ value: 'awaiting' as Focus, label: 'Awaiting arrival', count: stats.awaiting, tone: 'sky' }
 	]);
 
 	const chipTone: Record<string, string> = {

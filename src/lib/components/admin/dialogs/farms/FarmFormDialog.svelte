@@ -26,6 +26,7 @@
 	let form = $state<FarmForm>(emptyFarmForm());
 	let saving = $state(false);
 	let submitError = $state('');
+	let nameEl = $state<HTMLInputElement | null>(null);
 
 	$effect(() => {
 		if (open) {
@@ -35,7 +36,6 @@
 	});
 
 	const isEdit = $derived(farm !== null);
-
 	const others = $derived(farms.filter((f) => f.id !== farm?.id));
 
 	const selectedMemoryName = $derived(
@@ -58,9 +58,17 @@
 			form.volume > 0 &&
 			Number.isInteger(form.staff) &&
 			form.staff >= 0 &&
+			Number.isInteger(form.brooding) &&
+			form.brooding >= 0 &&
 			!duplicateName &&
 			!duplicateCode
 	);
+
+	const numberFields = [
+		{ key: 'volume', label: 'Volume', placeholder: '5000', step: 'any', mode: 'decimal' },
+		{ key: 'staff', label: 'Staff', placeholder: '5', step: '1', mode: 'numeric' },
+		{ key: 'brooding', label: 'Brooding', placeholder: '5', step: '1', mode: 'numeric' }
+	] as const;
 
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
@@ -74,7 +82,7 @@
 				id: farm?.id ?? crypto.randomUUID(),
 				...form,
 				name: form.name.trim(),
-				code: form.code.trim(),
+				code: form.code.trim().toUpperCase(),
 				address: form.address.trim(),
 				particularsMemoryId: form.particularsMemoryId || null
 			});
@@ -91,7 +99,13 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="border-t-4 border-t-red-700 sm:max-w-[480px]">
+	<Dialog.Content
+		class="max-h-[90vh] overflow-y-auto border-t-4 border-t-red-700 sm:max-w-[520px]"
+		onOpenAutoFocus={(e) => {
+			e.preventDefault();
+			nameEl?.focus();
+		}}
+	>
 		<Dialog.Header>
 			<Dialog.Title class="text-xl font-bold text-gray-900">
 				{isEdit ? 'Edit farm' : 'Add farm'}
@@ -109,12 +123,15 @@
 				<h3 class="text-sm font-semibold text-gray-900">Farm details</h3>
 			</div>
 
-			<div class="space-y-2">
+			<!-- Name -->
+			<div class="space-y-1.5">
 				<Label for="name">Name <span class="text-red-600">*</span></Label>
 				<Input
 					id="name"
+					bind:ref={nameEl}
 					bind:value={form.name}
 					placeholder="e.g. Puting Manok - Pagadian Branch"
+					autocomplete="off"
 					required
 					aria-invalid={duplicateName}
 					class={inputCls}
@@ -124,65 +141,66 @@
 				{/if}
 			</div>
 
-			<div class="space-y-2">
-				<Label for="code">Code <span class="text-red-600">*</span></Label>
-				<Input
-					id="code"
-					bind:value={form.code}
-					placeholder="e.g. CC-1001"
-					required
-					aria-invalid={duplicateCode}
-					class={inputCls}
-				/>
-				{#if duplicateCode}
-					<p class="text-xs text-red-600">This farm code is already assigned.</p>
-				{/if}
+			<!-- Code + Type side by side -->
+			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+				<div class="space-y-1.5">
+					<Label for="code">Code <span class="text-red-600">*</span></Label>
+					<Input
+						id="code"
+						bind:value={form.code}
+						placeholder="e.g. CC-1001"
+						autocomplete="off"
+						autocapitalize="characters"
+						required
+						aria-invalid={duplicateCode}
+						class="{inputCls} uppercase placeholder:normal-case"
+					/>
+					{#if duplicateCode}
+						<p class="text-xs text-red-600">This code is already assigned.</p>
+					{/if}
+				</div>
+
+				<div class="space-y-1.5">
+					<Label for="type">Type <span class="text-red-600">*</span></Label>
+					<Select.Root type="single" bind:value={form.type}>
+						<Select.Trigger id="type" class="w-full">
+							{form.type || 'Select farm type'}
+						</Select.Trigger>
+						<Select.Content>
+							{#each farmTypes as t (t)}
+								<Select.Item value={t}>{t}</Select.Item>
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
 			</div>
 
-			<div class="space-y-2">
-				<Label for="type">Type <span class="text-red-600">*</span></Label>
-				<Select.Root type="single" bind:value={form.type}>
-					<Select.Trigger id="type" class="w-full">
-						{form.type || 'Select farm type'}
-					</Select.Trigger>
-					<Select.Content>
-						{#each farmTypes as t (t)}
-							<Select.Item value={t}>{t}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
+			<!-- Volume / Staff / Brooding in one row -->
+			<div class="grid grid-cols-3 gap-3">
+				{#each numberFields as f (f.key)}
+					<div class="space-y-1.5">
+						<Label for={f.key}>{f.label} <span class="text-red-600">*</span></Label>
+						<Input
+							id={f.key}
+							type="number"
+							min="0"
+							step={f.step}
+							inputmode={f.mode}
+							bind:value={form[f.key]}
+							placeholder={f.placeholder}
+							onfocus={(e) => e.currentTarget.select()}
+							required
+							class={inputCls}
+						/>
+					</div>
+				{/each}
 			</div>
+			<p class="-mt-2 text-xs text-gray-500">
+				Staff and brooding are the numbers assigned to this farm.
+			</p>
 
-			<div class="space-y-2">
-				<Label for="volume">Volume <span class="text-red-600">*</span></Label>
-				<Input
-					id="volume"
-					type="number"
-					min="0"
-					step="any"
-					bind:value={form.volume}
-					placeholder="e.g. 5000"
-					required
-					class={inputCls}
-				/>
-			</div>
-
-			<div class="space-y-2">
-				<Label for="staff">Staff <span class="text-red-600">*</span></Label>
-				<Input
-					id="staff"
-					type="number"
-					min="0"
-					step="1"
-					bind:value={form.staff}
-					placeholder="e.g. 5"
-					required
-					class={inputCls}
-				/>
-				<p class="text-xs text-gray-500">Number of staff assigned to this farm.</p>
-			</div>
-
-			<div class="space-y-2">
+			<!-- Memory -->
+			<div class="space-y-1.5">
 				<Label for="memory">Particulars memory</Label>
 				<Select.Root type="single" bind:value={form.particularsMemoryId}>
 					<Select.Trigger id="memory" class="w-full">
@@ -197,12 +215,14 @@
 				</Select.Root>
 			</div>
 
-			<div class="space-y-2">
+			<!-- Address -->
+			<div class="space-y-1.5">
 				<Label for="address">Address</Label>
 				<Input
 					id="address"
 					bind:value={form.address}
 					placeholder="e.g. Brgy. San Jose, Pagadian City"
+					autocomplete="street-address"
 					class={inputCls}
 				/>
 			</div>

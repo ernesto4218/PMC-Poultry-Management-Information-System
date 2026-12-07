@@ -1,8 +1,8 @@
 // src/routes/admin/farms/+page.server.ts
 import type { PageServerLoad } from './$types';
-import { FarmService } from '#lib/services/farm.services.ts';
-import { ChickBatchService } from '#lib/services/chick-batches.services.ts';
-import { ParticularsMemoryService } from '#lib/services/particulars-memories.services.ts';
+import { FarmService } from '#lib/server/services/farm.services.ts';
+import { ChickBatchService } from '#lib/server/services/chick-batches.services.ts';
+import { ParticularsMemoryService } from '#lib/server/services/particulars-memories.services.ts';
 
 type FarmStat = { batches: number; chicks: number; lastSet: string | null };
 

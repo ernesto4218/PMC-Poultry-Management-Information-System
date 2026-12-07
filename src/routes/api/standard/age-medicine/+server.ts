@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { StandardAgeMedicineService } from '#lib/services/standardsagemedicine.services.ts';
+import { StandardAgeMedicineService } from '#lib/server/services/standardsagemedicine.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not save the entry.';

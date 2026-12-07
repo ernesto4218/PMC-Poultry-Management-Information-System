@@ -19,11 +19,19 @@
 
 	const summary = $derived(buildSummary(schedule, birdCount, qty, effectivePrice));
 
+	const roundUp = (n, d = 0) => {
+		const v = Number(Number(n).toPrecision(15)) || 0;
+		const up = Math.ceil(Number(`${Math.abs(v)}e${d}`));
+		return Math.sign(v) * Number(`${up}e-${d}`);
+	};
+
+	// Amount of one row = displayed (rounded-up) kls × price
+	const rowAmount = (row) => roundUp(row.kls, 1) * (Number(effectivePrice[row.id]) || 0);
+
 	const rows = $derived(summary.rows);
-	const totalAmount = $derived(summary.totalAmount);
+	const totalAmount = $derived(rows.reduce((s, r) => s + rowAmount(r), 0));
 	const totalPerBirdGrams = $derived(summary.totalPerBirdGrams);
 	const totalCostPerBird = $derived(Number(birdCount) ? totalAmount / Number(birdCount) : 0);
-
 	// ---- Vaccines: aggregate the per-age rows into totals ----
 	const vaccineTotals = $derived(
 		vaccination.reduce(

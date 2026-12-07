@@ -2,27 +2,22 @@
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Badge } from '#lib/components/ui/badge/index.js';
-	import { ChevronRightIcon, PencilLineIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import { ChevronRightIcon, LayersArrowUp, PencilLineIcon, Loader2Icon } from '@lucide/svelte';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import LoadMeter from './LoadMeter.svelte';
 	import DeliveryProgress from './DeliveryProgress.svelte';
 	import Flag from './Flag.svelte';
 	import TripDetails from './TripDetails.svelte';
-	import {
-		dueInfo,
-		formatDay,
-		formatPeso,
-		pillCls,
-		statusBadge,
-		statusLabel
-	} from '../dispatch-utils.ts';
+	import { formatDay, formatPeso, pillCls, statusBadge, statusLabel } from '../dispatch-utils.ts';
 
 	let {
 		trip,
 		open,
 		cols,
 		ontoggle,
-		onedit
+		onedit,
+		onrelease,
+		releasing = false
 	}: {
 		trip: TrackedDispatch;
 		open: boolean;
@@ -30,9 +25,18 @@
 		cols: number;
 		ontoggle: (id: string) => void;
 		onedit: (trip: TrackedDispatch) => void;
+		onrelease: (trip: TrackedDispatch) => void;
+		/** True while the release action for THIS trip is in-flight. Optional. */
+		releasing?: boolean;
 	} = $props();
 
-	const due = $derived(dueInfo(trip));
+	/**
+	 * Case-insensitive on purpose.
+	 * DB enum is lowercase ('delivered'); the service may map it to
+	 * title-case ('Delivered'). This check works for both, so a refactor
+	 * on either side can't silently hide the button.
+	 */
+	let isDelivered = $derived(trip.status.toLowerCase() === 'delivered');
 </script>
 
 <Table.Row
@@ -96,9 +100,6 @@
 				{#if trip.saleInvoiceNumber}
 					<span class="font-mono">{trip.saleInvoiceNumber}</span>
 				{/if}
-				{#if due}
-					<span class="{pillCls} {due.cls}">{due.label}</span>
-				{/if}
 			</div>
 		{:else}
 			<span class="text-xs text-gray-400">Not invoiced</span>
@@ -121,18 +122,41 @@
 	</Table.Cell>
 
 	<Table.Cell class="text-right">
-		<Button
-			variant="outline"
-			size="sm"
-			class="h-8 rounded-lg bg-white px-2.5 text-xs font-semibold text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
-			aria-label="Update delivery details for {trip.plateNumber}"
-			onclick={(e: MouseEvent) => {
-				e.stopPropagation();
-				onedit(trip);
-			}}
-		>
-			<PencilLineIcon class="h-3.5 w-3.5" />
-		</Button>
+		<div class="flex justify-end gap-1">
+			<Button
+				variant="outline"
+				size="sm"
+				class="h-8 rounded-lg bg-white px-2.5 text-xs font-semibold text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+				aria-label="Edit delivery details for {trip.plateNumber}"
+				onclick={(e: MouseEvent) => {
+					e.stopPropagation();
+					onedit(trip);
+				}}
+			>
+				<PencilLineIcon class="h-3.5 w-3.5" />
+			</Button>
+
+			{#if isDelivered}
+				<Button
+					variant="outline"
+					size="sm"
+					class="h-8 rounded-lg bg-white px-2.5 text-xs font-semibold text-gray-700 hover:border-red-200 hover:bg-red-50 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+					aria-label="Release trip {trip.tripCode} ({trip.plateNumber})"
+					disabled={releasing}
+					onclick={(e: MouseEvent) => {
+						e.stopPropagation();
+						if (releasing) return;
+						onrelease(trip);
+					}}
+				>
+					{#if releasing}
+						<Loader2Icon class="h-3.5 w-3.5 animate-spin" />
+					{:else}
+						<LayersArrowUp class="h-3.5 w-3.5" />
+					{/if}
+				</Button>
+			{/if}
+		</div>
 	</Table.Cell>
 </Table.Row>
 

@@ -32,17 +32,4 @@
 	>
 		Dispatched, no arrival date yet
 	</StatCard>
-
-	<StatCard
-		label="Billed"
-		value={formatPeso(stats.billed)}
-		icon={BanknoteIcon}
-		tint="bg-emerald-50 text-emerald-700"
-	>
-		{#if stats.pastDue > 0}
-			<span class="font-medium text-red-700">{stats.pastDue} past due date</span>
-		{:else}
-			Nothing past its due date
-		{/if}
-	</StatCard>
 </div>

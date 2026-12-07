@@ -1,7 +1,7 @@
 // Place at: src/routes/api/farms/[id]/+server.ts
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { FarmService } from '#lib/services/farm.services.ts';
+import { FarmService } from '#lib/server/services/farm.services.ts';
 
 // DELETE: Remove a farm by ID
 export const DELETE: RequestHandler = async ({ params }) => {

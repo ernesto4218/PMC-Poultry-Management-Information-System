@@ -1,7 +1,7 @@
 import { toast } from 'svelte-sonner';
 import type { SubmitFunction } from '$app/forms';
 import type { DateWindow, PullOutRow, SortKey, SortValue, StoreData } from './types.ts';
-import type { DispatchConflicts } from '#lib/services/trucks.services.ts';
+import type { DispatchConflicts } from '#lib/server/services/trucks.services.ts';
 import { dayKey, matchesWindow, summarize } from './utils.ts';
 
 export const DEFAULT_CAPACITY = 560;
@@ -93,7 +93,7 @@ export class PulloutStore {
 	// ── filters / sort / paging ────────────────────────────────────────────
 	search = $state('');
 	farmFilter = $state('all');
-	windowFilter = $state<DateWindow>('all');
+	windowFilter = $state<DateWindow>('next-7');
 	dateFrom = $state('');
 	dateTo = $state('');
 	sortValue = $state<SortValue>('date-asc');

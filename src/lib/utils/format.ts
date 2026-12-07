@@ -23,17 +23,17 @@ export function formatPerChick(value: number | string): string {
 	if (Number.isNaN(number)) return '0.0000';
 
 	return number.toLocaleString('en-PH', {
-		minimumFractionDigits: 4,
-		maximumFractionDigits: 4
+		minimumFractionDigits: 2,
+		maximumFractionDigits: 2
 	});
 }
 
 export function formatCurrency(value: number | string): string {
 	const number = Number(value);
-	if (Number.isNaN(number)) return '0.00';
+	if (Number.isNaN(number)) return '0';
 
 	return number.toLocaleString('en-PH', {
-		minimumFractionDigits: 2,
+		minimumFractionDigits: 0,
 		maximumFractionDigits: 2
 	});
 }

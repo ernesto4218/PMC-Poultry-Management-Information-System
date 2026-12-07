@@ -1,5 +1,5 @@
 import { json } from '@sveltejs/kit';
-import { TruckService } from '#lib/services/trucks.services.ts';
+import { TruckService } from '#lib/server/services/trucks.services.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params }) => {

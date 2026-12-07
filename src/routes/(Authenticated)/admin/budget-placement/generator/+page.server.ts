@@ -1,6 +1,8 @@
+// src/routes/.../budget-placement/+page.server.ts
 import type { PageServerLoad } from './$types';
-import { ChickBatchService } from '#lib/services/chick-batches.services.ts';
-import { MedicationMemoryService } from '#lib/services/medication-memory.services.ts';
+import { ChickBatchService } from '#lib/server/services/chick-batches.services.ts';
+import { MedicationMemoryService } from '#lib/server/services/medication-memory.services.ts';
+import { BudgetPlacementService } from '#lib/server/services/budget-placement.services.ts';
 
 export const load: PageServerLoad = async () => {
 	try {
@@ -9,8 +11,15 @@ export const load: PageServerLoad = async () => {
 			MedicationMemoryService.getAll()
 		]);
 
-		// console.log('Memory ', memory);
-		return { batches, memory };
+		const statuses = await BudgetPlacementService.getStatusesByBatchIds(batches.map((b) => b.id));
+
+		return {
+			memory,
+			batches: batches.map((b) => ({
+				...b,
+				budgetPlacement: statuses.get(b.id) ?? null
+			}))
+		};
 	} catch (err) {
 		console.error('Failed to load budget placement data:', err);
 		return { batches: [], memory: {} };

@@ -1,20 +1,20 @@
-import { BudgetReportService } from '#lib/services/budget-report.service.ts';
+import { BudgetReportService } from '#lib/server/services/budget-report.service.ts';
 import {
 	createDispatch,
 	getDispatchedQuantities,
 	getWarehouseStockByName,
 	listActiveDrivers,
 	listActiveTrucks
-} from '#lib/services/dispatch.service.ts';
-import { FeedStockService } from '#lib/services/feed-stock.services.ts';
+} from '#lib/server/services/dispatch.service.ts';
+import { FeedStockService } from '#lib/server/services/feed-stock.services.ts';
 import { fail } from '@sveltejs/kit';
 import { buildPullouts } from './build-pullouts.ts';
-import { FeedSupplierService } from '#lib/services/feedSuppliers.services.ts';
+import { FeedSupplierService } from '#lib/server/services/feedSuppliers.services.ts';
 import {
 	DispatchConflictError,
 	listAvailableTrucks,
 	listTruckerNames
-} from '#lib/services/trucks.services.ts';
+} from '#lib/server/services/trucks.services.ts';
 
 export type { PullOutRow } from './types.ts';
 
@@ -34,7 +34,6 @@ export const load = async () => {
 		reports.map((r) => r.documentId)
 	);
 
-	console.log('Drivers, ', drivers);
 	return {
 		pullouts: buildPullouts(reports, documents, dispatched, stockByName),
 		trucks: await listAvailableTrucks(),
@@ -83,6 +82,7 @@ export const actions = {
 		} catch (err) {
 			// The truck or driver is still on an unfinished trip: send the details back
 			// so the form can ask the dispatcher to confirm.
+
 			if (err instanceof DispatchConflictError) {
 				//@ts-ignore
 				return fail(409, { error: err.message, conflicts: err.conflicts });

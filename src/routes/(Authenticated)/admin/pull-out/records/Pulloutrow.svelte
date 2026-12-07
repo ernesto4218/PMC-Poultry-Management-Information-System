@@ -28,7 +28,7 @@
 			type="checkbox"
 			class="h-4 w-4 cursor-pointer rounded border-gray-300 accent-red-600"
 			checked={selected}
-			disabled={row.remainingQty <= 0}
+			disabled={Math.round(row.remainingQty) <= 0}
 			onchange={() => ontoggle(row)}
 			aria-label="Select {row.feedName} for {row.farmName}"
 		/>
@@ -66,7 +66,7 @@
 				class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-emerald-200"
 			>
 				<CheckCircle2Icon class="h-3 w-3" />
-				Fulfilled · {row.qtyNum}
+				Fulfilled · {Math.round(row.qtyNum)}
 			</span>
 		{:else}
 			<div class="flex flex-col items-end">
@@ -75,7 +75,9 @@
 					<span class="text-xs font-normal text-gray-500">/ {Math.round(row.qtyNum)} bags</span>
 				</span>
 				{#if row.dispatchedQty > 0}
-					<span class="text-[10px] text-amber-700">{row.dispatchedQty} already dispatched</span>
+					<span class="text-[10px] text-amber-700"
+						>{Math.round(row.dispatchedQty)} already dispatched</span
+					>
 				{/if}
 			</div>
 		{/if}

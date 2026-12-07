@@ -162,6 +162,97 @@
       "when": 1795831579296,
       "tag": "0022_sour_starhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "5",
+      "when": 1796178932896,
+      "tag": "0023_glorious_silver_samurai",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "5",
+      "when": 1796180819675,
+      "tag": "0024_charming_old_lace",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "5",
+      "when": 1796181865161,
+      "tag": "0025_common_katie_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "5",
+      "when": 1796190090880,
+      "tag": "0026_brave_doctor_faustus",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "5",
+      "when": 1796276056673,
+      "tag": "0027_normal_mole_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "5",
+      "when": 1796288035312,
+      "tag": "0028_omniscient_cerebro",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "5",
+      "when": 1796343453943,
+      "tag": "0029_quick_malcolm_colcord",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "5",
+      "when": 1796346526310,
+      "tag": "0030_spicy_risque",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "5",
+      "when": 1796365617734,
+      "tag": "0031_wealthy_iceman",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "5",
+      "when": 1796366267580,
+      "tag": "0032_lively_zaran",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "5",
+      "when": 1796368224722,
+      "tag": "0033_young_medusa",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "5",
+      "when": 1796606635344,
+      "tag": "0034_woozy_mercury",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "5",
+      "when": 1796608580287,
+      "tag": "0035_keen_the_call",
+      "breakpoints": true
     }
   ]
 }

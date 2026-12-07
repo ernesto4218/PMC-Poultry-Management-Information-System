@@ -1,4 +1,4 @@
-import { MedicationReportService } from '#lib/services/medication-report.service.ts';
+import { MedicationReportService } from '#lib/server/services/medication-report.service.ts';
 
 export const load = async ({ url }) => {
 	const p = url.searchParams;

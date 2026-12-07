@@ -2,7 +2,7 @@
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { InboxIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import SortHead from './SortHead.svelte';
 	import TripRow from './TripRow.svelte';
 	import { thCls, type SortDir, type SortKey } from '../dispatch-utils.ts';
@@ -13,20 +13,26 @@
 		sortKey,
 		sortDir,
 		hasFilters,
+		allOpen,
 		onsort,
 		ontoggle,
 		onedit,
-		onclear
+		onrelease,
+		onclear,
+		onexpand
 	}: {
 		trips: TrackedDispatch[];
 		expandedIds: Set<string>;
 		sortKey: SortKey;
 		sortDir: SortDir;
 		hasFilters: boolean;
+		allOpen: boolean;
 		onsort: (key: SortKey) => void;
 		ontoggle: (id: string) => void;
 		onedit: (trip: TrackedDispatch) => void;
+		onrelease: (trip: TrackedDispatch) => void;
 		onclear: () => void;
+		onexpand: () => void;
 	} = $props();
 
 	// Keep in sync with the number of <Table.Head> cells below.
@@ -36,7 +42,17 @@
 <Table.Root>
 	<Table.Header class="bg-stone-50/80">
 		<Table.Row class="hover:bg-transparent">
-			<Table.Head class="w-10"><span class="sr-only">Expand</span></Table.Head>
+			<Table.Head class="w-10"
+				><span class="sr-only">Expand</span>
+				<button
+					type="button"
+					class="rounded text-[11px] font-medium text-red-700 hover:underline focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:outline-none disabled:cursor-not-allowed disabled:text-gray-400 disabled:no-underline"
+					onclick={onexpand}
+					disabled={trips.length === 0}
+				>
+					{allOpen ? 'Collapse all' : 'Expand all'}
+				</button>
+			</Table.Head>
 			<SortHead label="Truck / Trip" by="plate" {sortKey} {sortDir} {onsort} />
 			<SortHead
 				label="Driver"
@@ -72,7 +88,7 @@
 
 	<Table.Body>
 		{#each trips as trip (trip.id)}
-			<TripRow {trip} open={expandedIds.has(trip.id)} {ontoggle} {onedit} cols={COLS} />
+			<TripRow {trip} open={expandedIds.has(trip.id)} {ontoggle} {onedit} {onrelease} cols={COLS} />
 		{:else}
 			<Table.Row class="hover:bg-transparent">
 				<Table.Cell colspan={COLS} class="py-16">

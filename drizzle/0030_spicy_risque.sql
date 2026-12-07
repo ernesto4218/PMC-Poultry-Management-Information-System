@@ -1,0 +1,2 @@
+ALTER TABLE `order_plan` ADD `driver_id` varchar(50);--> statement-breakpoint
+ALTER TABLE `order_plan` ADD CONSTRAINT `order_plan_driver_id_driver_id_fk` FOREIGN KEY (`driver_id`) REFERENCES `driver`(`id`) ON DELETE set null ON UPDATE no action;

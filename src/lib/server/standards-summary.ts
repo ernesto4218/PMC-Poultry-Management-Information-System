@@ -1,9 +1,9 @@
 // Place at e.g. #lib/server/standards-summary.ts (server-only: it imports the services).
 
-import { StandardCostService } from '#lib/services/standardscost.services.ts';
-import { StandardManpowerService } from '#lib/services/standardsmanpower.services.ts';
-import { StandardMedVacService } from '#lib/services/standardsmedvac.services.ts';
-import { StandardSuppliesService } from '#lib/services/standardssupplies.services.ts';
+import { StandardCostService } from '#lib/server/services/standardscost.services.ts';
+import { StandardManpowerService } from '#lib/server/services/standardsmanpower.services.ts';
+import { StandardMedVacService } from '#lib/server/services/standardsmedvac.services.ts';
+import { StandardSuppliesService } from '#lib/server/services/standardssupplies.services.ts';
 import type { StandardSummary } from '../../routes/(Authenticated)/admin/standard-management/+page.svelte';
 
 type Base = { isArchived: boolean; updatedAt: string };

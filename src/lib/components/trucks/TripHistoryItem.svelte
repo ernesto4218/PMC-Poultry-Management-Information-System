@@ -9,7 +9,7 @@
 		BuildingIcon,
 		BanknoteIcon
 	} from '@lucide/svelte';
-	import type { TruckTrip } from '#lib/services/trucks.services.ts';
+	import type { TruckTrip } from '#lib/server/services/trucks.services.ts';
 
 	let { trip }: { trip: TruckTrip } = $props();
 

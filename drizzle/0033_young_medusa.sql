@@ -1,0 +1,1 @@
+ALTER TABLE `farm` ADD `brooding` int DEFAULT 0 NOT NULL;

@@ -1,5 +1,5 @@
-import { DriverService } from '#lib/services/drivers.services.ts';
-import { TruckService } from '#lib/services/trucks.services.ts';
+import { DriverService } from '#lib/server/services/drivers.services.ts';
+import { TruckService } from '#lib/server/services/trucks.services.ts';
 import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async () => {

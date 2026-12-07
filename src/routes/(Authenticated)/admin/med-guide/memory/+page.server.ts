@@ -1,7 +1,7 @@
 import { fail } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
-import { MedicationMemoryService as Memory } from '#lib/services/medication-memory.services.ts';
-import { StandardMedicineService } from '#lib/services/standardsmedicine.services.ts';
+import { MedicationMemoryService as Memory } from '#lib/server/services/medication-memory.services.ts';
+import { StandardMedicineService } from '#lib/server/services/standardsmedicine.services.ts';
 
 export const load: PageServerLoad = async () => {
 	const [medicines, memory] = await Promise.all([

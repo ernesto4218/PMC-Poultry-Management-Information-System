@@ -6,7 +6,7 @@
 		PhoneIcon,
 		StickyNoteIcon
 	} from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import Field from './Field.svelte';
 	import LoadedFeedTable from './LoadedFeedTable.svelte';
 	import { formatDay, formatPeso } from '../dispatch-utils.ts';

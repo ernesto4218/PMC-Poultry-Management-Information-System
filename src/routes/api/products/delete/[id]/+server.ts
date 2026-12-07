@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { FeedProductService } from '#lib/services/feedProducts.services.ts';
+import { FeedProductService } from '#lib/server/services/feedProducts.services.ts';
 
 export const DELETE: RequestHandler = async ({ params }) => {
 	try {

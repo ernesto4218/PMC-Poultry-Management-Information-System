@@ -1,4 +1,4 @@
-import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 
 // ---- Types -----------------------------------------------------------------
 export type SortKey = 'date' | 'plate' | 'driver' | 'status' | 'load' | 'due';
@@ -108,33 +108,8 @@ export function progress(t: TrackedDispatch) {
 	return { steps, doneCount, next };
 }
 
-export function dueInfo(t: TrackedDispatch) {
-	const n = daysUntil(t.dueDate);
-	if (n === null) return null;
-	if (n < 0)
-		return {
-			tone: 'overdue',
-			label: `Overdue ${Math.abs(n)}d`,
-			cls: 'bg-red-50 text-red-700 ring-red-200'
-		};
-	if (n === 0)
-		return { tone: 'soon', label: 'Due today', cls: 'bg-amber-50 text-amber-700 ring-amber-200' };
-	if (n <= 7)
-		return {
-			tone: 'soon',
-			label: `Due in ${n}d`,
-			cls: 'bg-amber-50 text-amber-700 ring-amber-200'
-		};
-	return {
-		tone: 'ok',
-		label: `Due ${formatDay(t.dueDate, false)}`,
-		cls: 'bg-stone-100 text-gray-600 ring-stone-200'
-	};
-}
-
 export const isAwaiting = (t: TrackedDispatch) => t.status === 'dispatched' && !t.arrivalDate;
-export const isPastDue = (t: TrackedDispatch) => dueInfo(t)?.tone === 'overdue';
-export const needsAttention = (t: TrackedDispatch) => isOver(t) || isAwaiting(t) || isPastDue(t);
+export const needsAttention = (t: TrackedDispatch) => isOver(t) || isAwaiting(t);
 
 // ---- Stats (KPI cards + quick-filter chip counts) ------------------------------
 export function tripStats(trips: TrackedDispatch[]) {
@@ -150,7 +125,6 @@ export function tripStats(trips: TrackedDispatch[]) {
 		billed += t.amount ?? 0;
 		if (isAwaiting(t)) awaiting++;
 		if (isOver(t)) over++;
-		if (isPastDue(t)) pastDue++;
 		if (needsAttention(t)) attention++;
 	}
 
@@ -166,7 +140,6 @@ export function filterTrips(trips: TrackedDispatch[], f: TripFilterState): Track
 		if (f.status !== 'all' && trip.status !== f.status) return false;
 		if (f.focus === 'over' && !isOver(trip)) return false;
 		if (f.focus === 'awaiting' && !isAwaiting(trip)) return false;
-		if (f.focus === 'pastdue' && !isPastDue(trip)) return false;
 		if (f.focus === 'attention' && !needsAttention(trip)) return false;
 		if (f.date && dayKey(trip.dispatchDate) !== f.date) return false;
 		if (!q) return true;

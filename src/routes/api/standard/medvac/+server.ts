@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { StandardMedVacService } from '#lib/services/standardsmedvac.services.ts';
+import { StandardMedVacService } from '#lib/server/services/standardsmedvac.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not save the item.';

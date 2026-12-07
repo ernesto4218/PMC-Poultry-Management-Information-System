@@ -1,7 +1,7 @@
 // src/routes/api/chick-batches/+server.ts
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { ChickBatchService } from '#lib/services/chick-batches.services.ts';
+import { ChickBatchService } from '#lib/server/services/chick-batches.services.ts';
 
 export const GET: RequestHandler = async () => {
 	try {

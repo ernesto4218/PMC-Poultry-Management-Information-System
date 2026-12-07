@@ -1,0 +1,1 @@
+ALTER TABLE `budget_placement` ADD `void_reason` varchar(500);

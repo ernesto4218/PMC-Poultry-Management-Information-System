@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { FeedSupplierService } from '#lib/services/feedSuppliers.services.ts';
+import { FeedSupplierService } from '#lib/server/services/feedSuppliers.services.ts';
 import type { FeedSupplier } from '#lib/types/feedSuppliers.ts';
 
 export const POST: RequestHandler = async ({ request }) => {

@@ -1,0 +1,1 @@
+ALTER TABLE `particulars_memory` MODIFY COLUMN `type` text NOT NULL DEFAULT ('standard');

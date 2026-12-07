@@ -1,4 +1,8 @@
-export async function downloadElementAsPdf(id: string, filename = 'report.pdf') {
+// Long bond paper, portrait: 8.5 in wide x 13 in tall (same as the @page rule used for printing)
+const PAGE_W_IN = 8.5;
+const PAGE_H_IN = 13;
+
+export async function downloadElementAsPdf(id: string, filename = 'report.pdf', marginIn = 0) {
 	const el = document.getElementById(id);
 	if (!el) return;
 
@@ -14,7 +18,7 @@ export async function downloadElementAsPdf(id: string, filename = 'report.pdf') 
 		backgroundColor: '#ffffff',
 		width,
 		height,
-		// undo the dialog's centered/fixed popup styling on the captured copy
+		// undo any fixed/centered popup styling on the captured copy
 		style: {
 			transform: 'none',
 			translate: 'none', // Tailwind v4 centers with this property
@@ -29,20 +33,20 @@ export async function downloadElementAsPdf(id: string, filename = 'report.pdf') 
 			maxHeight: 'none',
 			overflow: 'visible'
 		},
-		// leave the close (X) and Download buttons out of the PDF
+		// leave any buttons out of the PDF
 		filter: (node) => !(node instanceof HTMLElement && node.tagName === 'BUTTON')
 	});
 
-	// Long bond paper, landscape: 13 in wide x 8.5 in tall, 0.3 in margin
-	const pdf = new jsPDF({ orientation: 'landscape', unit: 'in', format: [8.5, 13] });
-	const pageW = pdf.internal.pageSize.getWidth(); // 13
-	const pageH = pdf.internal.pageSize.getHeight(); // 8.5
-	const margin = 0.3;
+	const pdf = new jsPDF({ orientation: 'portrait', unit: 'in', format: [PAGE_W_IN, PAGE_H_IN] });
+	const pageW = pdf.internal.pageSize.getWidth(); // 8.5
+	const pageH = pdf.internal.pageSize.getHeight(); // 13
 
-	const ratio = Math.min((pageW - margin * 2) / width, (pageH - margin * 2) / height);
+	// Scale to fit inside the page (margin is 0 by default, like the print CSS)
+	const ratio = Math.min((pageW - marginIn * 2) / width, (pageH - marginIn * 2) / height);
 	const w = width * ratio;
 	const h = height * ratio;
 
-	pdf.addImage(dataUrl, 'PNG', (pageW - w) / 2, (pageH - h) / 2, w, h);
+	// Centered horizontally, pinned to the top (print uses left: 50%, top: 0)
+	pdf.addImage(dataUrl, 'PNG', (pageW - w) / 2, marginIn, w, h);
 	pdf.save(filename);
 }

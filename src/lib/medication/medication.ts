@@ -27,6 +27,7 @@ const NO_ITEMS: AgeSchedule = { water: false, nbl: false, gumboro: false };
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const PROBIOTIC_NAME = 'probiotic';
 
 export function buildVaccination(ages: string[], volume: number, type: string) {
 	const thousands = volume / 1000;
@@ -141,6 +142,10 @@ export type DaySchedule = {
 	liters: number | null;
 	doses: Record<string, number>;
 };
+
+function isProbioticMed(med: MedicationColumn): boolean {
+	return med.name?.trim().toLowerCase() === PROBIOTIC_NAME;
+}
 
 // Pass the farm type ('CON' or 'CCS'). Call again when the type changes.
 export function createDays(type?: string): DayState[] {
@@ -302,17 +307,21 @@ export function buildSummary(
 	const birds = Number(birdCount) || 0;
 
 	const rows: SummaryRow[] = meds.map((med) => {
+		const probiotic = isProbioticMed(med);
+
 		const grams = days.reduce((sum, d) => sum + toNum(d.doses?.[med.id]), 0);
 		const kls = grams / 1000;
 
 		const entered = qty[med.id];
 		const effectiveQty =
-			entered !== undefined && entered !== ''
-				? Math.round(toNum(entered)) // whole number, no decimals
-				: Math.ceil(Math.round(kls * 1000) / 1000); // round up to whole kg
+			entered !== undefined && entered !== '' ? Math.round(toNum(entered)) : ceilTo(kls, 1);
 
 		const unitPrice = roundTo(toNum(price[med.id]), 2);
 		const amount = roundTo(effectiveQty * unitPrice, 2);
+
+		if (probiotic) {
+			console.log(' probiotic', med);
+		}
 
 		return {
 			id: med.id,

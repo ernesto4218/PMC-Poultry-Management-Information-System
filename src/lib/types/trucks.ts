@@ -22,6 +22,17 @@ export type TruckForm = {
 	trucker: string;
 };
 
+export type Trucker = {
+	id: string;
+	name: string;
+	contactPerson: string;
+	phone: string;
+	address: string;
+	notes: string;
+	createdAt?: Date | string;
+	updatedAt?: Date | string;
+};
+
 export function emptyTruckForm(): TruckForm {
 	return {
 		plateNumber: '',

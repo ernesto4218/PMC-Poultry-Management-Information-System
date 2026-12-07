@@ -1,4 +1,4 @@
-import { MedicationReportService } from '#lib/services/medication-report.service.ts';
+import { MedicationReportService } from '#lib/server/services/medication-report.service.ts';
 import { json } from '@sveltejs/kit';
 
 export const POST = async ({ request, locals }) => {

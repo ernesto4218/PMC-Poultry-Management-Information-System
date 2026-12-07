@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { CheckIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import { progress } from '../dispatch-utils.ts';
 
 	let { trip }: { trip: TrackedDispatch } = $props();

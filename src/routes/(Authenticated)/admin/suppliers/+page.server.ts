@@ -1,7 +1,7 @@
 // src/routes/admin/suppliers/+page.server.ts
 import type { PageServerLoad } from './$types';
-import { FeedSupplierService } from '#lib/services/feedSuppliers.services.ts';
-import { FeedProductService } from '#lib/services/feedProducts.services.ts';
+import { FeedSupplierService } from '#lib/server/services/feedSuppliers.services.ts';
+import { FeedProductService } from '#lib/server/services/feedProducts.services.ts';
 
 export const load: PageServerLoad = async () => {
 	try {

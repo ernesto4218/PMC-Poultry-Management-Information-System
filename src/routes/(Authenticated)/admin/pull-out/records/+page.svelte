@@ -19,6 +19,8 @@
 	$effect(() => {
 		void store.filterKey;
 		store.page = 1;
+
+		console.log(store.windowFilter);
 	});
 </script>
 

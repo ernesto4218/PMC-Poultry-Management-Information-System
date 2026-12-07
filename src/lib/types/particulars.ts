@@ -16,6 +16,13 @@ export interface ParticularMemoryFarm {
 	code: string;
 }
 
+export const MEMORY_TYPES = [
+	{ value: 'brooding', label: 'Brooding' },
+	{ value: 'standard', label: 'Standard' }
+] as const;
+
+export type MemoryType = (typeof MEMORY_TYPES)[number]['value'];
+
 export type ParticularMemory = {
 	id: string;
 	name: string;
@@ -24,9 +31,15 @@ export type ParticularMemory = {
 	createdAt: string;
 	updatedAt: string;
 	usedByFarms: ParticularMemoryFarm[];
+	type: MemoryType;
 };
 
-export type ParticularMemoryInput = { id?: string; name: string; notes: string };
+export type ParticularMemoryInput = {
+	id?: string;
+	name: string;
+	notes: string;
+	type: MemoryType;
+};
 
 // ---- Memory items ---------------------------------------------------------
 export type MemoryItemMode = 'static' | 'formula';

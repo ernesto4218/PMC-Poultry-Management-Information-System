@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { StandardManpowerService } from '#lib/services/standardsmanpower.services.ts';
+import { StandardManpowerService } from '#lib/server/services/standardsmanpower.services.ts';
 
 export const GET: RequestHandler = async ({ url }) => {
 	const id = url.searchParams.get('id');

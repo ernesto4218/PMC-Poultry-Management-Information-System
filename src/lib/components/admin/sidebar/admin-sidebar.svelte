@@ -36,7 +36,13 @@
 		Truck,
 		UserPlus,
 		MapPin,
-		TruckElectricIcon
+		TruckElectricIcon,
+		Groceries,
+		Container,
+		PackageCheck,
+		Route,
+		ShoppingBag,
+		ClipboardCheck
 	} from '@lucide/svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -116,7 +122,8 @@
 						{ title: 'Particulars', url: '/admin/budget-placement/particulars', icon: ListOrdered },
 						{ title: 'Memory', url: '/admin/budget-placement/memories', icon: MemoryStickIcon },
 						{ title: 'Generator', url: '/admin/budget-placement/generator', icon: CpuIcon },
-						{ title: 'Reports', url: '/admin/budget-placement/reports', icon: Newspaper }
+						{ title: 'Aproved', url: '/admin/budget-placement/approved', icon: ClipboardCheck }
+						// { title: 'Reports', url: '/admin/budget-placement/reports', icon: Newspaper }
 					]
 				}
 			]
@@ -125,20 +132,40 @@
 		{
 			label: 'Fleet & Logistics',
 			items: [
-				{ title: 'Warehouse', url: '/admin/warehouse', icon: Warehouse },
+				// {
+				// 	title: 'Inventory',
+				// 	url: '/admin/inventory',
+				// 	icon: PackageCheck,
+				// 	children: [
+				// 		{ title: 'Warehouse', url: '/admin/inventory/warehouse', icon: Warehouse },
+				// 		{ title: 'Farm', url: '/admin/inventory/farm', icon: Container },
+				// 		{ title: 'Place Order', url: '/admin/inventory/order', icon: Truck },
+				// 		{ title: 'Load Planner', url: '/admin/inventory/load-plan', icon: Route }
+				// 	]
+				// },
 				{
-					title: 'Pull Out Requests',
-					url: '/admin/pull-out',
-					icon: SquareArrowDownExit,
+					title: 'Feed Planner',
+					url: '/admin/planner',
+					icon: PackageCheck,
 					children: [
-						{ title: 'Pull out', url: '/admin/pull-out/records', icon: CornerRightDown },
-						{
-							title: 'Dispatch Tracking',
-							url: '/admin/pull-out/dispatch-tracker',
-							icon: TruckElectricIcon
-						}
+						{ title: 'Feed Ordering', url: '/admin/planner/order', icon: ShoppingBag },
+						{ title: 'Approved', url: '/admin/planner/approved', icon: PackageCheck }
 					]
 				},
+				// {
+				// 	title: 'Pull Out Requests',
+				// 	url: '/admin/pull-out',
+				// 	icon: SquareArrowDownExit,
+				// 	children: [
+				// 		{ title: 'Pull out', url: '/admin/pull-out/records', icon: CornerRightDown },
+				// 		{
+				// 			title: 'Dispatch Tracking',
+				// 			url: '/admin/pull-out/dispatch-tracker',
+				// 			icon: TruckElectricIcon
+				// 		},
+				// 		{ title: 'Dispatch > Farm', url: '/admin/pull-out/farms', icon: Groceries }
+				// 	]
+				// },
 				{ title: 'Trucks', url: '/admin/trucks', icon: Truck },
 				{ title: 'Drivers', url: '/admin/drivers', icon: UserPlus },
 				{ title: 'GPS Tracking', url: '/admin/gps-tracking', icon: MapPin }

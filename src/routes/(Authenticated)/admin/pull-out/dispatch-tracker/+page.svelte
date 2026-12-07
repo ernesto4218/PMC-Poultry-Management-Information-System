@@ -2,7 +2,7 @@
 	import type { PageData } from './$types';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { ChevronsDownUpIcon, ChevronsUpDownIcon } from '@lucide/svelte';
-	import type { TrackedDispatch } from '#lib/services/dispatch.service.ts';
+	import type { TrackedDispatch } from '#lib/server/services/dispatch.service.ts';
 	import DeliveryDialog from './DeliveryDialog.svelte';
 	import StatCards from './components/StatCards.svelte';
 	import TripFilters from './components/TripFilters.svelte';
@@ -16,6 +16,7 @@
 		type SortDir,
 		type SortKey
 	} from './dispatch-utils.ts';
+	import FeedstoFarm from './components/FeedstoFarm.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -31,6 +32,7 @@
 	let page = $state(1);
 	let expandedIds = $state<Set<string>>(new Set());
 	let dialogOpen = $state(false);
+	let dialogReleaseOpen = $state(false);
 	let editingTripId = $state<string | null>(null);
 
 	const pageSize = $derived(Number(pageSizeRaw));
@@ -62,7 +64,11 @@
 	const hasFilters = $derived(
 		search.trim() !== '' || statusFilter !== 'all' || focus !== 'all' || dateFilter !== ''
 	);
-	const anyOpen = $derived(filteredTrips.some((t) => expandedIds.has(t.id)));
+
+	// Every visible (filtered) trip is expanded — drives the "Expand/Collapse all" toggle.
+	const allOpen = $derived(
+		filteredTrips.length > 0 && filteredTrips.every((t) => expandedIds.has(t.id))
+	);
 
 	$effect(() => {
 		void search;
@@ -96,6 +102,10 @@
 		expandedIds = next;
 	}
 
+	function toggleAllExpanded() {
+		setAllExpanded(!allOpen);
+	}
+
 	function clearFilters() {
 		search = '';
 		statusFilter = 'all';
@@ -106,6 +116,11 @@
 	function openDelivery(trip: TrackedDispatch) {
 		editingTripId = trip.id;
 		dialogOpen = true;
+	}
+
+	function openRelease(trip: TrackedDispatch) {
+		editingTripId = trip.id;
+		dialogReleaseOpen = true;
 	}
 
 	const goToPage = (p: number) => (page = Math.max(1, Math.min(p, totalPages)));
@@ -128,11 +143,11 @@
 			</div>
 			<Button
 				variant="outline"
-				onclick={() => setAllExpanded(!anyOpen)}
+				onclick={toggleAllExpanded}
 				disabled={filteredTrips.length === 0}
 				class="h-10 rounded-lg border-gray-300 bg-white font-semibold text-gray-700 shadow-sm"
 			>
-				{#if anyOpen}
+				{#if allOpen}
 					<ChevronsDownUpIcon class="mr-2 h-4 w-4" />
 					Collapse all
 				{:else}
@@ -164,10 +179,13 @@
 				{sortKey}
 				{sortDir}
 				{hasFilters}
+				{allOpen}
 				onsort={toggleSort}
 				ontoggle={toggleExpand}
 				onedit={openDelivery}
+				onrelease={openRelease}
 				onclear={clearFilters}
+				onexpand={toggleAllExpanded}
 			/>
 
 			{#if filteredTrips.length > 0}
@@ -185,3 +203,4 @@
 </div>
 
 <DeliveryDialog bind:open={dialogOpen} trip={editingTrip} />
+<FeedstoFarm bind:open={dialogReleaseOpen} trip={editingTrip} />

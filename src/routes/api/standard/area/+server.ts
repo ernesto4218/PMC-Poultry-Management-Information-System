@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { StandardAreaService } from '#lib/services/standardsarea.services.ts';
+import { StandardAreaService } from '#lib/server/services/standardsarea.services.ts';
 
 function fail(err: unknown) {
 	const message = err instanceof Error ? err.message : 'Could not save the area.';

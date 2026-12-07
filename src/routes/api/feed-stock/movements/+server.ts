@@ -1,4 +1,4 @@
-import { FeedStockService } from '#lib/services/feed-stock.services.ts';
+import { FeedStockService } from '#lib/server/services/feed-stock.services.ts';
 import { json } from '@sveltejs/kit';
 
 export const POST = async ({ request }) => {

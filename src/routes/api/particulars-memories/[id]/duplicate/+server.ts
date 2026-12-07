@@ -1,6 +1,6 @@
 import { json, error } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { ParticularsMemoryService } from '#lib/services/particulars-memories.services.ts';
+import { ParticularsMemoryService } from '#lib/server/services/particulars-memories.services.ts';
 
 export const POST: RequestHandler = async ({ params, request }) => {
 	try {

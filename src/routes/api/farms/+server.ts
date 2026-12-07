@@ -1,7 +1,7 @@
 // Place at: src/routes/api/farms/+server.ts
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { FarmService } from '#lib/services/farm.services.ts';
+import { FarmService } from '#lib/server/services/farm.services.ts';
 import type { Farm } from '#lib/types/farms.ts';
 
 // GET: Fetch all farms for the table
@@ -19,7 +19,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	try {
 		const data: Farm = await request.json();
 
-		if (!Number.isInteger(data.staff) || data.staff < 0) {
+		if (!Number.isInteger(data.staff) || data.staff < 0 || data.brooding < 0) {
 			return json({ error: 'Staff must be a whole number of 0 or more.' }, { status: 400 });
 		}
 

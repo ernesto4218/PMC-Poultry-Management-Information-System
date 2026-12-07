@@ -1,0 +1,1 @@
+ALTER TABLE `particulars_memory` ADD `type` varchar(500) DEFAULT '' NOT NULL;

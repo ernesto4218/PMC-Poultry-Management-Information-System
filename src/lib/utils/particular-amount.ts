@@ -24,20 +24,22 @@ export const amountCalculators: Record<ParticularCategory, AmountCalculator> = {
 	ADVANCES: (i) => {
 		const raw = i.formulaParams?.['cycle'];
 		const cycle = raw ? Number(raw) : NaN;
-		if (Number.isFinite(cycle)) {
-			return qtyOf(i) * i.price * cycle;
-		}
+		const hasCycle = Number.isFinite(cycle);
+		const name = i.particularName.trim().toLowerCase();
+		const qty = qtyOf(i);
 
-		// Non-formula one-offs
-		switch (i.particularName.toLowerCase()) {
-			case 'farm overtime':
-				return 4 * 21 * 72.5 * qtyOf(i);
-			case 'farm overtime harvest':
-				return qtyOf(i) * 7 * i.price * 4;
+		switch (name) {
 			case 'farm overtime brooding':
-				return qtyOf(i) * 14 * i.price * 4;
+				// qty * price * 4 * cycle
+				return hasCycle ? qty * i.price * 4 * cycle : qty * i.price * 4;
+			case 'farm overtime':
+				return 4 * 21 * i.price * qty;
+			case 'farm overtime harvest':
+				return qty * 7 * i.price * 4;
+			case 'farm salaries brooding':
+				return hasCycle ? qty * i.price * cycle : qty * i.price * 14;
 			default:
-				return basicAmount(i);
+				return hasCycle ? qty * i.price * cycle : basicAmount(i);
 		}
 	}
 };

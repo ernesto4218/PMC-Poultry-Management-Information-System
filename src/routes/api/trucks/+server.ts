@@ -1,4 +1,4 @@
-import { TruckService } from '#lib/services/trucks.services.ts';
+import { TruckService } from '#lib/server/services/trucks.services.ts';
 import { json } from '@sveltejs/kit';
 
 export const POST = async ({ request }) => {

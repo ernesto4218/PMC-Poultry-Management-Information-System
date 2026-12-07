@@ -1,5 +1,7 @@
 // src/lib/types/chick-batches.ts
 
+import type { BudgetPlacementStatusInfo } from '#lib/server/services/budget-placement.services.ts';
+
 export interface ChickBatch {
 	id: string;
 	farmId: string;
@@ -17,6 +19,7 @@ export interface ChickBatchWithFarm extends ChickBatch {
 		code: string;
 		address: string;
 		type: string;
+		budgetPlacement?: BudgetPlacementStatusInfo | null;
 	};
 }
 
