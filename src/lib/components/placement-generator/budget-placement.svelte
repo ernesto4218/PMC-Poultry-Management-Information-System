@@ -1,3 +1,7 @@
+<script lang="ts" module>
+	export type { BlockDisplays } from './particulars-table.svelte';
+</script>
+
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { Lock, ShieldCheck, ShieldAlert } from '@lucide/svelte';
@@ -9,19 +13,29 @@
 
 	import BatchSelector from './batch-selector.svelte';
 	import BatchDetails from './batch-details.svelte';
-	import ParticularsTable from './particulars-table.svelte';
+	import ParticularsTable, { type BlockDisplays } from './particulars-table.svelte';
 	import NewPrintDialog from './new-print-dialog.svelte';
 	import FeedsSummaryB from './feeds_summary_b.svelte';
 	import MedicationTable from '../admin/med-guide/medication-table.svelte';
 	import BudgetApprovalFooter from './BudgetApprovalFooter.svelte';
 	import { toast } from 'svelte-sonner';
 
-	let { data } = $props();
+	let {
+		data,
+		onBlockDisplaysChange
+	}: {
+		data: any;
+		onBlockDisplaysChange?: (d: BlockDisplays) => void;
+	} = $props();
 
 	let schedule = $state<MedicationSnapshot | null>(null);
 	let qty = $state<Record<string, string>>({});
 	let price = $state<Record<string, string>>({});
+	let blockDisplays = $state<BlockDisplays>({});
 
+	$effect(() => {
+		console.log('Block Display from Grand Parents', blockDisplays);
+	});
 	// --------------------------------------------------
 	// BATCH SELECTION
 	// --------------------------------------------------
@@ -124,6 +138,10 @@
 		return () => {
 			cancelled = true;
 		};
+	});
+
+	$effect(() => {
+		onBlockDisplaysChange?.({ ...blockDisplays });
 	});
 
 	const selectedMemory = $derived(memoryCacheKey ? (memoryCache[memoryCacheKey] ?? null) : null);
@@ -275,7 +293,9 @@
 				grand: combinedGrand,
 				perBirdGrand: combinedPerBird,
 				byCategory: combinedByCategory
-			}
+			},
+
+			blockDisplays: $state.snapshot(blockDisplays)
 		});
 
 		try {
@@ -310,25 +330,6 @@
 	// --------------------------------------------------
 	// DEBUG (remove in production)
 	// --------------------------------------------------
-
-	$inspect({
-		canApprove,
-		hasBatch: !!selectedBatch,
-		hasFarm: !!selectedFarm,
-		hasItems: !!selectedMemory?.items?.length,
-		hasSchedule: !!schedule,
-		isAlreadyApproved
-	}).with((type, v) => {
-		const failing = Object.entries(v)
-			.filter(([k, val]) => k !== 'canApprove' && val === false)
-			.map(([k]) => k);
-
-		console.log(
-			`[canApprove=${v.canApprove}]`,
-			failing.length ? `❌ failing: ${failing.join(', ')}` : '✅ all pass',
-			v
-		);
-	});
 </script>
 
 <div class="h-full w-full overflow-y-auto rounded-tl-4xl bg-stone-50 p-6 sm:p-8">
@@ -379,6 +380,7 @@
 						vitaminsCategory={approvedSnapshot?.snapshot?.vitaminsCategory ?? VITAMINS_CATEGORY}
 						loading={loadingMemory}
 						error={memoryError}
+						{blockDisplays}
 					/>
 				{/if}
 			</div>
@@ -410,6 +412,7 @@
 					dateSet={snap.dateSet}
 					loading={false}
 					error={null}
+					onDisplayChange={(d) => (blockDisplays = d)}
 				/>
 
 				{#if snap.feeds}
@@ -418,6 +421,7 @@
 						volume={snap.feeds.volume}
 						type={snap.farm?.type ?? selectedFarm.type}
 						particulars={snap.particulars}
+						blockDisplays={snap.blockDisplays ?? {}}
 					/>
 				{/if}
 			{:else if selectedMemoryId}
@@ -430,6 +434,7 @@
 					dateSet={selectedBatch.dateSet}
 					loading={loadingMemory}
 					error={memoryError}
+					onDisplayChange={(d) => (blockDisplays = d)}
 				/>
 
 				{#if memoryFeeds}
@@ -438,6 +443,7 @@
 						volume={memoryFeeds.volume}
 						type={selectedFarm.type}
 						particulars={selectedMemory?.particulars}
+						{blockDisplays}
 					/>
 				{/if}
 			{/if}

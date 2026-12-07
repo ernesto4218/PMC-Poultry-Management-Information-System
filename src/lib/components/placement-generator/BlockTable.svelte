@@ -1,3 +1,15 @@
+<script lang="ts" module>
+	export type Display = {
+		totals: Record<string, number>;
+		grand: number;
+		perBird: {
+			categories: Record<string, number>;
+			grand: number;
+		};
+		vitaminsToRender: any[];
+	};
+</script>
+
 <script lang="ts">
 	import { ClipboardList } from '@lucide/svelte';
 	import * as Table from '#lib/components/ui/table/index.ts';
@@ -17,7 +29,8 @@
 		vitaminsCategory = null,
 		dateSet,
 		birdcount,
-		midVolume
+		midVolume,
+		onDisplayChange
 	}: {
 		block: any;
 		vitamins?: any[];
@@ -25,6 +38,7 @@
 		dateSet: string;
 		birdcount: number;
 		midVolume: number;
+		onDisplayChange?: (d: typeof display) => void;
 	} = $props();
 
 	const display = $derived.by(() => {
@@ -72,6 +86,10 @@
 	const th = 'h-8 px-3 text-[9px] font-semibold tracking-wider text-stone-700 uppercase';
 	const td = 'border-b border-stone-200 px-3 py-1.5 text-xs';
 	const num = 'text-right text-stone-700 tabular-nums';
+
+	$effect(() => {
+		onDisplayChange?.(display);
+	});
 </script>
 
 <section class=" w-full bg-white">
@@ -218,7 +236,7 @@
 					{/each}
 
 					<Table.Cell class="px-3 py-2 text-right text-xs font-bold text-stone-900 tabular-nums">
-						₱{formatCurrency(display.grand)}
+						₱{formatCurrency(display.perBird.grand)}
 					</Table.Cell>
 					<Table.Cell class="px-3 py-2"></Table.Cell>
 				</Table.Row>

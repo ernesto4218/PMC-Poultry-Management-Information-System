@@ -9,6 +9,7 @@
 	import PrintParticularsTable from './print/print-particulars-table.svelte';
 	import PrintFeedsSummary from './print/print-feeds-summary.svelte';
 	import PrintNames from './print/print-names.svelte';
+	import type { BlockDisplays } from './particulars-table.svelte';
 
 	let {
 		batch,
@@ -19,7 +20,8 @@
 		vitamins = [],
 		vitaminsCategory = null,
 		loading = false,
-		error = null
+		error = null,
+		blockDisplays = {}
 	}: {
 		batch: any;
 		farm: any;
@@ -30,6 +32,7 @@
 		vitaminsCategory?: string | null;
 		loading?: boolean;
 		error?: string | null;
+		blockDisplays?: BlockDisplays;
 	} = $props();
 
 	const volume = $derived(batch?.volume ?? 0);
@@ -197,6 +200,7 @@
 									dateSet={batch.dateSet}
 									{loading}
 									{error}
+									{blockDisplays}
 								/>
 							</div>
 

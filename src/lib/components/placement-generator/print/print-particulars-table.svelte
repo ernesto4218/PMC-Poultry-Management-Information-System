@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { BlockDisplays } from '../particulars-table.svelte';
 	import PrintBlockTable from './print-block-table.svelte';
 
 	let {
@@ -9,7 +10,8 @@
 		dateSet = '',
 		birdcount = 0,
 		loading = false,
-		error = null
+		error = null,
+		blockDisplays = {}
 	}: {
 		memory?: any;
 		particulars?: any;
@@ -19,6 +21,7 @@
 		birdcount?: number;
 		loading?: boolean;
 		error?: string | null;
+		blockDisplays?: BlockDisplays;
 	} = $props();
 
 	const blocks = $derived(particulars?.blocks ?? []);

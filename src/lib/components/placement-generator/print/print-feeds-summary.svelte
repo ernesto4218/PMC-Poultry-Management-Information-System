@@ -1,17 +1,20 @@
 <script lang="ts">
 	import { formatNumber, formatPerChick, formatCurrency } from '#lib/utils/format.ts';
 	import { getComputationBasis } from '#lib/utils/computation-basis.ts';
+	import type { BlockDisplays } from '../particulars-table.svelte';
 
 	let {
 		feeds,
 		volume,
 		type,
-		particulars
+		particulars,
+		blockDisplays = {}
 	}: {
 		feeds: any;
 		volume: number;
 		type: string;
 		particulars: any;
+		blockDisplays?: BlockDisplays;
 	} = $props();
 
 	const basis = $derived(getComputationBasis(type, volume));
@@ -19,12 +22,8 @@
 	const isCCS = $derived(type?.toUpperCase() === 'CCS');
 	const formatRate = (rate: number) => (rate * 100).toFixed(2);
 
-	const broodingPerBird = $derived(
-		particulars?.blocks?.find((b: any) => b.key === 'brooding')?.perBird
-	);
-	const growingPerBird = $derived(
-		particulars?.blocks?.find((b: any) => b.key === 'growing')?.perBird
-	);
+	const broodingPerBird = $derived(blockDisplays['brooding']);
+	const growingPerBird = $derived(blockDisplays['growing']);
 
 	const perBirdCategories = ['DOC', 'FEEDS', 'MED&VAC', 'OTHERS', 'ADVANCES'];
 
@@ -250,8 +249,8 @@
 
 				<tbody>
 					{#each perBirdCategories as category (category)}
-						{@const broodingValue = broodingPerBird?.categories?.[category] ?? 0}
-						{@const growingValue = growingPerBird?.categories?.[category] ?? 0}
+						{@const broodingValue = broodingPerBird?.perBird.categories?.[category] ?? 0}
+						{@const growingValue = growingPerBird?.perBird.categories?.[category] ?? 0}
 
 						{#if broodingValue !== 0 || growingValue !== 0}
 							<tr>

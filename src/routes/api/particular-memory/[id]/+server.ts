@@ -24,13 +24,5 @@ export const GET: RequestHandler = async ({ params, url }) => {
 		feeds
 	});
 
-	console.log(
-		'Per Bird:',
-		particulars.blocks.map((block) => ({
-			type: block.key,
-			label: block.perBirdLabel,
-			...block.perBird
-		}))
-	);
 	return json({ ...resolvedMemory, particulars });
 };

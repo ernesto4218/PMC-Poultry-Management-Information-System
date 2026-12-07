@@ -97,6 +97,15 @@ const perBirdOf = (
 			continue;
 		}
 
+		if (name === 'MED&VAC') {
+			let divisor: number;
+			divisor = birdcount;
+
+			console.log('MED&VAC TOTAL ', totals[c] / divisor);
+			categories[c] = divisor > 0 ? (totals[c] ?? 0) / divisor : 0;
+			continue;
+		}
+
 		const value = birdcount > 0 ? (totals[c] ?? 0) / birdcount : 0;
 		categories[c] = value;
 	}

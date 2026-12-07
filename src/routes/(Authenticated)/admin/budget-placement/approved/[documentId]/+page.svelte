@@ -15,7 +15,9 @@
 	import { toast } from 'svelte-sonner';
 	import { formatNumber } from '#lib/utils/format.ts';
 	import type { BudgetPlacementSnapshot } from '#lib/types/budget-placement.ts';
-	import ParticularsTable from '#lib/components/placement-generator/particulars-table.svelte';
+	import ParticularsTable, {
+		type BlockDisplays
+	} from '#lib/components/placement-generator/particulars-table.svelte';
 	import FeedsSummaryB from '#lib/components/placement-generator/feeds_summary_b.svelte';
 	import NewPrintDialog from '#lib/components/placement-generator/new-print-dialog.svelte';
 
@@ -26,6 +28,17 @@
 
 	const isApproved = $derived(p.status === 'approved');
 	const isVoid = $derived(p.status === 'void');
+
+	// ---------- BLOCK DISPLAYS ----------
+	// Prefer the frozen value from the snapshot (new records).
+	// Fall back to a live recompute for legacy records that predate blockDisplays.
+	const frozenBlockDisplays = $derived(
+		((snap as any)?.blockDisplays ?? null) as BlockDisplays | null
+	);
+
+	let liveBlockDisplays = $state<BlockDisplays>({});
+
+	const blockDisplays = $derived<BlockDisplays>(frozenBlockDisplays ?? liveBlockDisplays);
 
 	// ---------- PRINT DIALOG PROPS (all from the frozen snapshot) ----------
 	const printBatch = $derived({
@@ -130,6 +143,7 @@
 						vitaminsCategory={snap.vitaminsCategory}
 						loading={false}
 						error={null}
+						{blockDisplays}
 					/>
 				{/if}
 
@@ -217,6 +231,11 @@
 					dateSet={snap.dateSet}
 					loading={false}
 					error={null}
+					onDisplayChange={(d) => {
+						// Only fill the live fallback when there's no frozen value,
+						// so we never override the persisted snapshot.
+						if (!frozenBlockDisplays) liveBlockDisplays = d;
+					}}
 				/>
 
 				{#if snap.feeds}
@@ -225,6 +244,7 @@
 						volume={snap.feeds.volume}
 						type={snap.farm?.type ?? ''}
 						particulars={snap.particulars}
+						{blockDisplays}
 					/>
 				{/if}
 			</div>

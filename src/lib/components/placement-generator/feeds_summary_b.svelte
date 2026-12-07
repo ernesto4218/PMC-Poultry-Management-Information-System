@@ -4,19 +4,22 @@
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { formatNumber, formatPerChick, formatCurrency } from '#lib/utils/format.ts';
 	import { getComputationBasis } from '#lib/utils/computation-basis.ts';
+	import type { BlockDisplays } from './particulars-table.svelte';
 
 	let {
 		feeds,
 		volume,
 		totalPerChick = $bindable(0),
 		type,
-		particulars
+		particulars,
+		blockDisplays = {}
 	}: {
 		feeds: any;
 		volume: number;
 		totalPerChick?: number;
 		type: string;
 		particulars: any;
+		blockDisplays?: BlockDisplays;
 	} = $props();
 
 	// ===================== COMPUTATION SUMMARY =====================
@@ -29,13 +32,15 @@
 
 	// ===================== PER BIRD SUMMARY =====================
 
-	const broodingPerBird = $derived(
-		particulars?.blocks?.find((block: any) => block.key === 'brooding')?.perBird
-	);
+	const broodingPerBird = $derived(blockDisplays['brooding']);
+	const growingPerBird = $derived(blockDisplays['growing']);
 
-	const growingPerBird = $derived(
-		particulars?.blocks?.find((block: any) => block.key === 'growing')?.perBird
-	);
+	$effect(() => {
+		console.log('broodingPerBird ', broodingPerBird);
+		console.log('growingPerBird ', growingPerBird);
+
+		console.log('Block displays from feed summary B ', blockDisplays);
+	});
 
 	const perBirdCategories = ['DOC', 'FEEDS', 'MED&VAC', 'OTHERS', 'ADVANCES'];
 
@@ -74,7 +79,7 @@
 	$effect(() => {
 		totalPerChick = totalPerChickValue;
 
-		console.log('overallPerBird : ', particulars.overallPerBird);
+		console.log('particulars : ', particulars);
 	});
 </script>
 
@@ -284,7 +289,7 @@
 	</div>
 
 	<div class="flex flex-col gap-3">
-		{#if growingPerBird?.grand > 0 && broodingPerBird?.grand > 0}
+		{#if growingPerBird?.perBird.grand > 0 && broodingPerBird?.perBird.grand > 0}
 			<!-- ===================== Per Chick Breakdown ===================== -->
 			<section class="h-fit overflow-hidden rounded-lg border border-stone-200 bg-white">
 				<!-- Header -->
@@ -318,8 +323,8 @@
 
 						<tbody class="divide-y divide-stone-100">
 							{#each perBirdCategories as category}
-								{@const broodingValue = broodingPerBird?.categories?.[category] ?? 0}
-								{@const growingValue = growingPerBird?.categories?.[category] ?? 0}
+								{@const broodingValue = broodingPerBird?.perBird.categories?.[category] ?? 0}
+								{@const growingValue = growingPerBird?.perBird.categories?.[category] ?? 0}
 
 								{#if broodingValue !== 0 || growingValue !== 0}
 									<tr>
@@ -342,10 +347,10 @@
 							<tr class="border-t border-stone-200 bg-stone-50">
 								<td class="px-3 py-2 font-semibold text-stone-700"> Subtotal </td>
 								<td class="px-3 py-2 text-right font-bold text-stone-900 tabular-nums">
-									{formatPerChick(broodingPerBird?.grand ?? 0)}
+									{formatPerChick(broodingPerBird?.perBird.grand ?? 0)}
 								</td>
 								<td class="px-3 py-2 text-right font-bold text-stone-900 tabular-nums">
-									{formatPerChick(growingPerBird?.grand ?? 0)}
+									{formatPerChick(growingPerBird?.perBird.grand ?? 0)}
 								</td>
 							</tr>
 						</tfoot>
