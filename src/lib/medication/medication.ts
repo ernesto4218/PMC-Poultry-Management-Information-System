@@ -319,10 +319,6 @@ export function buildSummary(
 		const unitPrice = roundTo(toNum(price[med.id]), 2);
 		const amount = roundTo(effectiveQty * unitPrice, 2);
 
-		if (probiotic) {
-			console.log(' probiotic', med);
-		}
-
 		return {
 			id: med.id,
 			name: med.name,

@@ -48,22 +48,29 @@
 			return { ...base, vitaminsToRender: [] as any[] };
 		}
 
+		const sum = (obj: Record<string, number>) =>
+			Object.values(obj).reduce((s, v) => s + (Number(v) || 0), 0);
+
 		const vitaminsAmount = vitamins.reduce((s, v) => s + (Number(v.amount) || 0), 0);
 		const birds = vitaminsCategory.toUpperCase() === 'ADVANCES' ? midVolume : birdcount;
 		const vitaminsPerBird = birds > 0 ? vitaminsAmount / birds : 0;
 
+		const totals = {
+			...base.totals,
+			[vitaminsCategory]: (base.totals[vitaminsCategory] ?? 0) + vitaminsAmount
+		};
+
+		const perBirdCategories = {
+			...base.perBird.categories,
+			[vitaminsCategory]: (base.perBird.categories[vitaminsCategory] ?? 0) + vitaminsPerBird
+		};
+
 		return {
-			totals: {
-				...base.totals,
-				[vitaminsCategory]: (base.totals[vitaminsCategory] ?? 0) + vitaminsAmount
-			},
-			grand: base.grand + vitaminsAmount,
+			totals,
+			grand: sum(totals),
 			perBird: {
-				categories: {
-					...base.perBird.categories,
-					[vitaminsCategory]: (base.perBird.categories[vitaminsCategory] ?? 0) + vitaminsPerBird
-				},
-				grand: base.perBird.grand
+				categories: perBirdCategories,
+				grand: sum(perBirdCategories)
 			},
 			vitaminsToRender: vitamins
 		};
@@ -236,7 +243,7 @@
 					{/each}
 
 					<Table.Cell class="px-3 py-2 text-right text-xs font-bold text-stone-900 tabular-nums">
-						₱{formatCurrency(display.perBird.grand)}
+						₱{formatCurrency(display.grand)}
 					</Table.Cell>
 					<Table.Cell class="px-3 py-2"></Table.Cell>
 				</Table.Row>
