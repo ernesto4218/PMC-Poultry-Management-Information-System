@@ -4,6 +4,9 @@ import { mysqlTable, varchar, text, timestamp, boolean, index } from 'drizzle-or
 export const user = mysqlTable('user', {
 	id: varchar('id', { length: 36 }).primaryKey(),
 	name: varchar('name', { length: 255 }).notNull(),
+	first: varchar('first', { length: 50 }).default(''),
+	middle: varchar('middle', { length: 50 }).default(''),
+	last: varchar('last', { length: 50 }).default(''),
 	role: varchar('role', { length: 50 }).default('User'),
 	email: varchar('email', { length: 255 }).notNull().unique(),
 	emailVerified: boolean('email_verified').default(false).notNull(),

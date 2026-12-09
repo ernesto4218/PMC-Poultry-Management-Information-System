@@ -10,6 +10,8 @@ export const load: PageServerLoad = async ({ request, locals }) => {
 	if (session) {
 		if (locals.user.role === 'Admin') {
 			redirect(307, '/admin/farms');
+		} else if (locals.user.role === 'Validator') {
+			redirect(307, '/validator');
 		} else {
 			redirect(403, '/unauthorized');
 		}

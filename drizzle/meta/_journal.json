@@ -253,6 +253,20 @@
       "when": 1796608580287,
       "tag": "0035_keen_the_call",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "5",
+      "when": 1796787241496,
+      "tag": "0036_daffy_pet_avengers",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "5",
+      "when": 1796815128267,
+      "tag": "0037_bouncy_apocalypse",
+      "breakpoints": true
     }
   ]
 }

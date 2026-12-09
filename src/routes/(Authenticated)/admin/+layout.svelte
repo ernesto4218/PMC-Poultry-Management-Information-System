@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AdminSidebar from '#lib/components/admin/sidebar/admin-sidebar.svelte';
+	import AdminSidebar from '#lib/components/admin/sidebar/AdminSidebar.svelte';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
 	import * as Sidebar from '#lib/components/ui/sidebar/index.js';

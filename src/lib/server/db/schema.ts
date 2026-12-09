@@ -22,6 +22,7 @@ import { PARTICULAR_CATEGORIES } from '#lib/types/particulars.ts';
 import type { BudgetReportSnapshot } from '#lib/budget/budget-snapshot.ts';
 import { driverStatuses } from '#lib/types/drivers.ts';
 import { truckStatuses } from '#lib/types/trucks.ts';
+import { user } from './auth.schema';
 
 export type MedicationReportSnapshot = {
 	schemaVersion: 1 | 2;
@@ -1107,6 +1108,30 @@ export const order_plan_item = mysqlTable(
 	(t) => [
 		uniqueIndex('order_plan_item_plan_row_unique').on(t.planId, t.documentId, t.rowIndex),
 		index('order_plan_item_ref_idx').on(t.documentId, t.rowIndex)
+	]
+);
+
+export const photo = mysqlTable(
+	'photo',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		userId: varchar('user_id', { length: 36 })
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		fileName: varchar('file_name', { length: 100 }).notNull(), // uuid.jpg, no path
+		originalName: varchar('original_name', { length: 255 }).notNull().default(''),
+		mimeType: varchar('mime_type', { length: 50 }).notNull(),
+		size: int('size').notNull(), // bytes
+		latitude: double('latitude').notNull(),
+		longitude: double('longitude').notNull(),
+		accuracy: double('accuracy').notNull(), // meters
+		address: varchar('address', { length: 500 }),
+		capturedAt: timestamp('captured_at').notNull(),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		index('photo_user_created_idx').on(t.userId, t.createdAt),
+		index('photo_captured_idx').on(t.capturedAt)
 	]
 );
 
