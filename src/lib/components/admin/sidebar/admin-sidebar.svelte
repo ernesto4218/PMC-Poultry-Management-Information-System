@@ -42,7 +42,8 @@
 		PackageCheck,
 		Route,
 		ShoppingBag,
-		ClipboardCheck
+		ClipboardCheck,
+		Users
 	} from '@lucide/svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -183,6 +184,7 @@
 		{
 			label: 'System',
 			items: [
+				{ title: 'Accounts', url: '/admin/accounts', icon: Users },
 				{ title: 'Settings', url: '/admin/settings', icon: Settings },
 				{ title: 'Help & Support', url: '/admin/support', icon: ShieldQuestionMark }
 			]

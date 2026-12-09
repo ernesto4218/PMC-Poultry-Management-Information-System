@@ -327,9 +327,21 @@
 		}
 	}
 
+	const snapTotals = $derived(approvedSnapshot?.snapshot?.totals ?? null);
+
+	const shownGrand = $derived(isAlreadyApproved && snapTotals ? snapTotals.grand : combinedGrand);
+	const shownPerBird = $derived(
+		isAlreadyApproved && snapTotals ? snapTotals.perBirdGrand : combinedPerBird
+	);
+
 	// --------------------------------------------------
 	// DEBUG (remove in production)
 	// --------------------------------------------------
+
+	$effect(() => {
+		console.log('shownGrand ', shownGrand);
+		console.log('shownPerBird ', shownPerBird);
+	});
 </script>
 
 <div class="h-full w-full overflow-y-auto rounded-tl-4xl bg-stone-50 p-6 sm:p-8">
@@ -422,6 +434,7 @@
 						type={snap.farm?.type ?? selectedFarm.type}
 						particulars={snap.particulars}
 						blockDisplays={snap.blockDisplays ?? {}}
+						blockPerBirdGrand={shownPerBird}
 					/>
 				{/if}
 			{:else if selectedMemoryId}
@@ -444,6 +457,7 @@
 						type={selectedFarm.type}
 						particulars={selectedMemory?.particulars}
 						{blockDisplays}
+						blockPerBirdGrand={shownPerBird}
 					/>
 				{/if}
 			{/if}

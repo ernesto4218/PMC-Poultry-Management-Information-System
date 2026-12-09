@@ -1,4 +1,4 @@
-<script>
+<script lang="ts">
 	// @ts-nocheck
 
 	import { tick } from 'svelte';
@@ -396,40 +396,68 @@
 
 		<!-- BATCH + FARM DETAILS -->
 		{#if selectedBatch && selectedFarm}
+			{#snippet field(label: string, value: string, mono = false)}
+				<div class="min-w-0">
+					<dt class="text-[9px] font-semibold tracking-wider text-stone-700 uppercase">{label}</dt>
+					<dd
+						class="truncate text-xs text-stone-800 {mono
+							? 'font-mono text-[11px] text-stone-600'
+							: ''}"
+						title={value}
+					>
+						{value || '—'}
+					</dd>
+				</div>
+			{/snippet}
+
 			<section
 				aria-labelledby="batch-details-title"
-				class="overflow-hidden rounded-lg border border-red-100 bg-white shadow-sm"
+				class="overflow-hidden rounded-lg border border-stone-200 bg-white"
 			>
 				<!-- Header -->
 				<div
-					class="flex items-center justify-between gap-2 border-b border-red-100 bg-gradient-to-r from-red-50 to-amber-50 px-3 py-2"
+					class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-3 py-2"
 				>
-					<div class="flex min-w-0 items-baseline gap-2">
-						<h2 id="batch-details-title" class="truncate font-mono text-sm font-bold text-gray-900">
+					<div class="flex min-w-0 items-center gap-2">
+						<h2
+							id="batch-details-title"
+							class="truncate font-mono text-xs font-semibold text-stone-900"
+						>
 							{selectedBatch.batchNumber}
 						</h2>
-						<span class="truncate text-sm font-semibold text-gray-700">{selectedFarm.name}</span>
-						<span class="font-mono text-xs font-semibold text-red-700">{selectedFarm.code}</span>
+						<span class="truncate text-xs font-semibold text-stone-700">{selectedFarm.name}</span>
+						<span class="font-mono text-[11px] font-semibold text-red-700">{selectedFarm.code}</span
+						>
 						{#if selectedFarm.type}
 							{@render typeBadge(selectedFarm.type)}
 						{/if}
 					</div>
+
+					<div class="flex items-center gap-3 text-xs tabular-nums">
+						<span class="text-stone-500">
+							<span class="text-[10px] tracking-wider uppercase">Batch volume</span>
+							<span class="ml-1 font-semibold text-stone-900">
+								{formatNumber(selectedBatch.volume)} chicks
+							</span>
+						</span>
+						<span class="h-3 w-px bg-stone-200"></span>
+						<span class="text-stone-500">
+							<span class="text-[10px] tracking-wider uppercase">Date set</span>
+							<span class="ml-1 font-semibold text-stone-900">
+								{formatDateShort(selectedBatch.dateSet)}
+							</span>
+						</span>
+					</div>
 				</div>
 
 				<!-- Details -->
-				<dl class="grid grid-cols-2 gap-x-6 gap-y-2 px-3 py-2.5 sm:grid-cols-3 lg:grid-cols-4">
-					{@render infoItem(Bird, 'Batch volume', `${formatNumber(selectedBatch.volume)} chicks`)}
-					{@render infoItem(CalendarPlus, 'Date set', formatDateShort(selectedBatch.dateSet))}
-					{@render infoItem(MapPin, 'Farm', `${selectedFarm.name} (${selectedFarm.code})`)}
-					{@render infoItem(MapIcon, 'Address', toTitle(selectedFarm.address))}
+				<dl class="grid grid-cols-2 gap-x-6 gap-y-2.5 px-3 py-2.5 sm:grid-cols-3 lg:grid-cols-4">
+					{@render field('Farm', `${selectedFarm.name} (${selectedFarm.code})`)}
+					{@render field('Address', toTitle(selectedFarm.address))}
+					{@render field('Batch ID', String(selectedBatch.id), true)}
+					{@render field('Farm ID', String(selectedFarm.id), true)}
 				</dl>
-
-				<!-- Footer -->
-				<p class="truncate border-t border-amber-100 px-3 py-1 font-mono text-[10px] text-gray-400">
-					Batch ID: {selectedBatch.id} · Farm ID: {selectedFarm.id}
-				</p>
 			</section>
-
 			{#if group}
 				{#key selectedBatch.id}
 					<div bind:this={pdfElement}>

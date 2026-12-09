@@ -78,10 +78,13 @@
 		}
 	});
 
+	// shared class strings keep the markup readable
 	const cellText =
-		'border-r border-b border-black px-1 py-0 text-center align-middle h-4 w-6 text-[10px] leading-none whitespace-nowrap tabular-nums';
+		'border-r border-b border-stone-300 px-1 py-0 text-center align-middle h-4 w-6 text-[10px] leading-none whitespace-nowrap text-stone-800 tabular-nums';
 	const headBase =
-		'border-r border-b border-black px-1 py-0 text-center align-middle h-6 w-14 text-[8px] leading-none font-bold whitespace-nowrap text-gray-900';
+		'border-r border-b border-stone-300 px-1 py-0 text-center align-middle h-6 w-14 text-[8px] leading-none font-semibold tracking-wider whitespace-nowrap text-stone-700 uppercase bg-stone-100';
+	const tableBase = 'border-separate border-spacing-0 border border-stone-300 text-[7px] bg-white';
+	const sectionHead = 'flex items-center gap-2 border-b border-stone-200 px-3 py-1';
 </script>
 
 <div class="relative flex h-full w-full flex-col gap-4">
@@ -95,7 +98,7 @@
 	{/if}
 
 	<div class="flex w-full flex-row gap-2">
-		<header class="flex w-full items-stretch justify-between gap-6 border-b-2 border-red-600 pb-3">
+		<header class="flex w-full items-stretch justify-between gap-6 border-b border-stone-300 pb-3">
 			<!-- Left: company identity -->
 			<div class="flex items-center gap-3">
 				<div class="flex size-16 shrink-0 items-center justify-center rounded-md bg-red-600 p-1.5">
@@ -106,11 +109,11 @@
 					/>
 				</div>
 				<div class="leading-tight">
-					<p class="text-base font-bold tracking-wide text-black">PUTING MANOK CORPORATION</p>
-					<p class="text-xs font-semibold tracking-widest text-red-600 uppercase">
+					<p class="text-base font-bold tracking-wide text-stone-900">PUTING MANOK CORPORATION</p>
+					<p class="text-xs font-semibold tracking-widest text-stone-600 uppercase">
 						Poultry Department
 					</p>
-					<p class="mt-1 max-w-xs text-[10px] text-black">
+					<p class="mt-1 max-w-xs text-[10px] text-stone-600">
 						National Road, Brgy. Culo, Purok Society One, Molave, Zamboanga del Sur
 					</p>
 				</div>
@@ -121,7 +124,7 @@
 				<div class="flex flex-col gap-0.5 text-[11px] leading-tight">
 					<div class="flex flex-col items-end justify-start gap-1">
 						<div class="flex flex-row items-center justify-end gap-2">
-							<span class="font-semibold text-black">{snapshot.farm.name}</span>
+							<span class="font-semibold text-stone-900">{snapshot.farm.name}</span>
 							<Badge variant="default" class="px-1.5 py-0 text-[10px]">{snapshot.farm.code}</Badge>
 							<Badge variant="default" class="px-1.5 py-0 text-[10px]">{snapshot.farm.type}</Badge>
 						</div>
@@ -129,44 +132,44 @@
 						{#if snapshot.batch}
 							<div class="flex items-center justify-end gap-1.5">
 								<span
-									class="rounded-sm bg-red-100 px-1 text-[8px] font-bold tracking-wide text-red-700 uppercase"
+									class="rounded-sm bg-stone-100 px-1 text-[8px] font-semibold tracking-wider text-stone-700 uppercase"
 								>
 									Batch
 								</span>
-								<span class="font-mono text-[10px] font-bold text-black"
-									>{snapshot.batch.number}</span
-								>
+								<span class="font-mono text-[10px] font-semibold text-stone-900">
+									{snapshot.batch.number}
+								</span>
 								{#if snapshot.batch.dateSet}
-									<span class="text-[9px] text-gray-600">· set {snapshot.batch.dateSet}</span>
+									<span class="text-[9px] text-stone-500">· set {snapshot.batch.dateSet}</span>
 								{/if}
 							</div>
 						{/if}
 
-						<span class="text-[10px] text-gray-600">Location : {snapshot.farm.address}</span>
+						<span class="text-[10px] text-stone-500">Location : {snapshot.farm.address}</span>
 					</div>
 
-					<div class="mt-2 flex items-center justify-end gap-2 text-gray-500">
-						<span
-							>Vol <b class="font-semibold text-black tabular-nums">{fmt(snapshot.volume)}</b></span
-						>
-						<span class="text-gray-300">|</span>
-						<span
-							>Net (95%) <b class="font-semibold text-black tabular-nums"
-								>{fmt(snapshot.netVolume)}</b
-							></span
-						>
+					<div class="mt-2 flex items-center justify-end gap-3 text-[10px] tabular-nums">
+						<span class="text-stone-500">
+							<span class="tracking-wider uppercase">Vol</span>
+							<span class="ml-1 font-semibold text-stone-900">{fmt(snapshot.volume)}</span>
+						</span>
+						<span class="h-3 w-px bg-stone-200"></span>
+						<span class="text-stone-500">
+							<span class="tracking-wider uppercase">Net (95%)</span>
+							<span class="ml-1 font-semibold text-stone-900">{fmt(snapshot.netVolume)}</span>
+						</span>
 					</div>
 				</div>
 
 				{#if qrDataUrl}
-					<figure class="flex shrink-0 flex-col items-center gap-px border-l-2 border-red-600 pl-2">
+					<figure class="flex shrink-0 flex-col items-center gap-px border-l border-stone-300 pl-2">
 						<img
 							src={qrDataUrl}
 							alt="QR code for farm {snapshot.farm.id}"
-							class="size-14 rounded-sm border border-gray-300 bg-white p-px"
+							class="size-14 rounded-sm border border-stone-300 bg-white p-px"
 						/>
 						<figcaption
-							class="max-w-14 text-center font-mono text-[5px] leading-none break-all text-black"
+							class="max-w-14 text-center font-mono text-[5px] leading-none break-all text-stone-800"
 						>
 							{snapshot.farm.id}
 						</figcaption>
@@ -177,31 +180,35 @@
 	</div>
 
 	<div class="flex flex-row gap-2">
-		<!-- Medication table -->
-		<div class="w-full">
-			<div class="flex flex-wrap items-center gap-2 border-b border-red-100 bg-red-200 px-3 py-1">
-				<Pill class="size-3 text-red-700" />
-				<h2 class="text-[10px] font-bold tracking-wide text-gray-900 uppercase">Medication</h2>
+		<!-- ===================== MEDICATION ===================== -->
+		<section class="w-full overflow-hidden rounded-lg border border-stone-200 bg-white">
+			<div class={sectionHead}>
+				<Pill class="size-3 text-stone-500" />
+				<h2 class="text-[10px] font-semibold text-stone-900">Medication</h2>
 			</div>
-			<table class="w-full border-separate border-spacing-0 border-1 border-black text-[7px]">
+
+			<table class="w-full {tableBase} border-0">
 				<thead>
 					<tr>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">Age</th>
-						<th class="{headBase} sticky top-0 z-20 w-5 bg-amber-300">Gal</th>
-						<th class="{headBase} sticky top-0 z-20 w-5 bg-amber-300">L</th>
+						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-stone-200">Age</th>
+						<th class="{headBase} sticky top-0 z-20 w-5">Gal</th>
+						<th class="{headBase} sticky top-0 z-20 w-5">L</th>
 
 						{#each snapshot.medications as col (col.id)}
-							<th class="{headBase} bg-amber-300">
-								<div class="flex flex-col items-center leading-none">
+							<th class={headBase}>
+								<div class="flex flex-col items-center leading-none normal-case">
 									<span
-										class="max-w-full truncate text-[7px] leading-none font-bold text-gray-900"
+										class="max-w-full truncate text-[7px] leading-none font-semibold tracking-normal text-stone-900"
 										title={col.name}
 									>
 										{col.name}
 									</span>
-									<span class="text-[6px] leading-none font-medium text-black uppercase"
-										>{col.value} {col.unit}</span
+									<span
+										class="text-[6px] leading-none font-medium tracking-wider text-stone-500 uppercase"
 									>
+										{col.value}
+										{col.unit}
+									</span>
 								</div>
 							</th>
 						{/each}
@@ -211,7 +218,7 @@
 				<tbody>
 					{#each snapshot.days as day (day.age)}
 						<tr>
-							<td class={cellText}>{day.age}</td>
+							<td class="{cellText} bg-stone-100 font-semibold text-stone-900">{day.age}</td>
 							<td class={cellText}>{fmt(day.gallons)}</td>
 							<td class={cellText}>{fmt(day.liters)}</td>
 
@@ -219,7 +226,7 @@
 								{#if snapshot.medications.length}
 									<td
 										colspan={snapshot.medications.length}
-										class="border-r border-b border-sky-300 bg-sky-200 px-1 py-0 text-center align-middle text-[6px] leading-none font-bold tracking-wide whitespace-nowrap text-sky-800 uppercase"
+										class="border-r border-b border-sky-200 bg-sky-50 px-1 py-0 text-center align-middle text-[6px] leading-none font-semibold tracking-wide whitespace-nowrap text-sky-700 uppercase"
 									>
 										<span class="inline-flex items-center gap-0.5 text-sm leading-none">
 											Water only
@@ -235,7 +242,7 @@
 											</span>
 										</td>
 									{:else}
-										<td class={cellText}></td>
+										<td class="{cellText} bg-stone-50"></td>
 									{/if}
 								{/each}
 							{/if}
@@ -243,30 +250,30 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</section>
 
-		<!-- Vaccination table -->
-		<div class="w-fit">
-			<div class="flex flex-wrap items-center gap-2 border-b border-red-100 bg-red-200 px-3 py-1">
-				<Syringe class="size-3 text-red-700" />
-				<h2 class="text-[10px] font-bold tracking-wide text-gray-900 uppercase">Vaccination</h2>
+		<!-- ===================== VACCINATION ===================== -->
+		<section class="w-fit overflow-hidden rounded-lg border border-stone-200 bg-white">
+			<div class={sectionHead}>
+				<Syringe class="size-3 text-stone-500" />
+				<h2 class="text-[10px] font-semibold text-stone-900">Vaccination</h2>
 			</div>
 
-			<table class="w-fit border-separate border-spacing-0 border-1 border-black text-[7px]">
+			<table class="w-fit {tableBase} border-0">
 				<thead>
 					<tr>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">Age</th>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">Gal</th>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">L</th>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">NBL</th>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">Gumboro</th>
-						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-amber-300">Vac Safe</th>
+						<th class="{headBase} sticky top-0 left-0 z-30 w-6 bg-stone-200">Age</th>
+						<th class="{headBase} sticky top-0 z-20 w-6">Gal</th>
+						<th class="{headBase} sticky top-0 z-20 w-6">L</th>
+						<th class="{headBase} sticky top-0 z-20 w-6">NBL</th>
+						<th class="{headBase} sticky top-0 z-20 w-6">Gumboro</th>
+						<th class="{headBase} sticky top-0 z-20 w-6">Vac Safe</th>
 					</tr>
 				</thead>
 				<tbody>
 					{#each snapshot.vaccination as row (row.age)}
 						<tr>
-							<td class={cellText}>{row.age}</td>
+							<td class="{cellText} bg-stone-100 font-semibold text-stone-900">{row.age}</td>
 							<td class={cellText}>{fmt(row.gallons)}</td>
 							<td class={cellText}>{fmt(row.liters)}</td>
 							<td class={cellText}>{fmt(row.nbl)}</td>
@@ -276,7 +283,7 @@
 					{/each}
 				</tbody>
 			</table>
-		</div>
+		</section>
 	</div>
 
 	<!-- Footer -->
@@ -285,12 +292,12 @@
 		{#if reprint}
 			<Badge variant="secondary" class="text-[8px]">Reprint</Badge>
 		{/if}
-		<p class="text-[9px] text-black">
+		<p class="text-[9px] text-stone-700">
 			{reprint ? 'Originally printed' : 'Date printed'}: {printedAt}
 		</p>
 
 		{#if snapshot.batch?.id}
-			<p class="font-mono text-[7px] leading-none text-gray-500">Batch ID: {snapshot.batch.id}</p>
+			<p class="font-mono text-[7px] leading-none text-stone-500">Batch ID: {snapshot.batch.id}</p>
 		{/if}
 		{#if documentId}
 			<figure class="ml-auto flex shrink-0 flex-col items-center gap-0.5">
@@ -300,7 +307,7 @@
 				</figcaption>
 			</figure>
 		{:else}
-			<span class="ml-auto text-[8px] text-gray-500 print:hidden">
+			<span class="ml-auto text-[8px] text-stone-500 print:hidden">
 				Draft: saved on print/download
 			</span>
 		{/if}
@@ -308,11 +315,3 @@
 		{@render actions?.()}
 	</div>
 </div>
-
-<style>
-	@media print {
-		.fit {
-			zoom: var(--fit, 1);
-		}
-	}
-</style>

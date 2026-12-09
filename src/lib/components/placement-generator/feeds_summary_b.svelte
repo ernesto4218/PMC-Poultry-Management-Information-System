@@ -12,7 +12,8 @@
 		totalPerChick = $bindable(0),
 		type,
 		particulars,
-		blockDisplays = {}
+		blockDisplays = {},
+		blockPerBirdGrand
 	}: {
 		feeds: any;
 		volume: number;
@@ -20,6 +21,7 @@
 		type: string;
 		particulars: any;
 		blockDisplays?: BlockDisplays;
+		blockPerBirdGrand: number;
 	} = $props();
 
 	// ===================== COMPUTATION SUMMARY =====================
@@ -305,7 +307,7 @@
 							Overall Total
 						</p>
 						<p class="text-base font-bold text-stone-900 tabular-nums">
-							{formatPerChick(particulars?.overallPerBird ?? 0)}
+							{formatPerChick(blockPerBirdGrand ?? 0)}
 						</p>
 					</div>
 				</div>
@@ -367,7 +369,7 @@
 					</div>
 
 					<p class="text-base font-bold text-stone-900 tabular-nums">
-						{formatPerChick(particulars?.overallPerBird ?? 0)}
+						{formatPerChick(blockPerBirdGrand ?? 0)}
 					</p>
 				</div>
 			</section>

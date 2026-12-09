@@ -41,7 +41,7 @@
 		onDisplayChange?: (d: typeof display) => void;
 	} = $props();
 
-	const display = $derived.by(() => {
+	function computeDisplay(block: any): Display {
 		const base = { totals: block.totals, grand: block.grand, perBird: block.perBird };
 
 		if (!block.acceptsVitamins || !vitaminsCategory || !vitamins.length) {
@@ -68,12 +68,17 @@
 		return {
 			totals,
 			grand: sum(totals),
-			perBird: {
-				categories: perBirdCategories,
-				grand: sum(perBirdCategories)
-			},
+			perBird: { categories: perBirdCategories, grand: sum(perBirdCategories) },
 			vitaminsToRender: vitamins
 		};
+	}
+
+	// per-block display (your original)
+	const display = $derived.by(() => computeDisplay(block));
+
+	// sum of perBird.grand across all blocks
+	$effect(() => {
+		onDisplayChange?.(display);
 	});
 
 	const hiddenSet = $derived(new Set((block.hidden ?? []).map((h: string) => h.toUpperCase())));

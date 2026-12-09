@@ -6,7 +6,6 @@
 	import { downloadElementAsPdf } from './download-pdf';
 	import ReportSheet from './report-sheet.svelte';
 	import { buildVaccination, NET_FACTOR } from '#lib/medication/medication.ts';
-	import { printAreaClass } from '#lib/types/print-dialog.ts';
 
 	type Column = {
 		id: string;
@@ -54,7 +53,17 @@
 	} = $props();
 
 	let downloading = $state(false);
-
+	const printAreaClass =
+		'flex flex-col overflow-auto p-4 ' +
+		// center without relying on left/top + translate
+		'fixed inset-0 m-auto translate-x-0 translate-y-0 ' +
+		// page size, capped to the screen (sm: overrides the default sm:max-w-lg)
+		'w-[13in] h-[8.5in] ' +
+		'max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-2rem)] ' +
+		'max-h-[calc(100vh-2rem)] ' +
+		// print: remove dialog chrome and the screen-size caps
+		'print:max-h-none! print:max-w-none! print:overflow-visible ' +
+		'print:rounded-none print:border-0 print:shadow-none print:ring-0 print:outline-none';
 	const days = $derived<DayOutput[]>(schedule?.days ?? []);
 	const vaccination = $derived(
 		schedule?.vaccination ??
@@ -185,3 +194,37 @@
 		</ReportSheet>
 	</Dialog.Content>
 </Dialog.Root>
+
+<style>
+	@media print {
+		body * {
+			visibility: hidden;
+		}
+		#print-area,
+		#print-area * {
+			visibility: visible;
+		}
+		#print-area {
+			position: fixed;
+			inset: 0;
+			margin: 0;
+			width: 100%;
+			height: auto;
+			max-width: none;
+			max-height: none;
+			overflow: visible;
+			border: 0;
+			border-radius: 0;
+			box-shadow: none;
+			outline: none;
+			transform: none;
+		}
+		[data-slot='dialog-overlay'] {
+			display: none;
+		}
+		@page {
+			size: letter landscape;
+			margin: 0.25in;
+		}
+	}
+</style>

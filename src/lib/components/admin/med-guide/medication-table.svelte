@@ -3,7 +3,6 @@
 	import Pill from '@lucide/svelte/icons/pill';
 	import * as Table from '#lib/components/ui/table/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
-	import { Badge } from '#lib/components/ui/badge/index.ts';
 	import MedicationSummary from './medication-summary.svelte';
 	import { Syringe } from '@lucide/svelte';
 	import {
@@ -77,29 +76,44 @@
 		);
 	});
 
+	// shared class strings keep the markup readable
+	const th =
+		'sticky top-0 z-20 h-8 border-r border-b border-stone-200 bg-stone-50 px-2 text-center text-[9px] font-semibold tracking-wider text-stone-700 uppercase';
+	const thAge =
+		'sticky top-0 left-0 z-30 h-8 w-14 border-r border-b border-stone-200 bg-stone-100 px-2 text-center text-[9px] font-semibold tracking-wider text-stone-700 uppercase';
+	const tdAge = 'sticky left-0 z-10 border-r border-b border-stone-200 bg-stone-100 p-0';
+	const td = 'border-r border-b border-stone-200 p-0';
+	const tdStatic =
+		'border-r border-b border-stone-200 px-2 py-1.5 text-center text-xs text-stone-700 tabular-nums';
+
 	const cellInput =
-		'h-7 rounded-none border-0 bg-transparent px-2 text-right text-xs tabular-nums shadow-none md:text-xs focus-visible:bg-amber-50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-red-400';
+		'h-7 rounded-none border-0 bg-transparent px-2 text-right text-xs text-stone-800 tabular-nums shadow-none md:text-xs focus-visible:bg-stone-50 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-stone-400';
 </script>
 
 <div class="flex flex-col gap-3">
 	<div class="flex flex-row gap-2">
-		<div class="w-full overflow-hidden rounded-lg border border-red-100 bg-white shadow-sm">
-			<!-- Toolbar -->
+		<!-- ===================== MEDICATION ===================== -->
+		<section
+			aria-labelledby="medication-title"
+			class="w-full overflow-hidden rounded-lg border border-stone-200 bg-white"
+		>
+			<!-- Header -->
 			<div
-				class="flex flex-wrap items-center gap-2 border-b border-red-100 bg-gradient-to-r from-red-50 to-amber-50 px-3 py-2"
+				class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-3 py-2"
 			>
-				<Pill class="size-4 text-red-700" />
-				<h2 class="text-sm font-bold tracking-wide text-gray-900 uppercase">Medication</h2>
-				<Badge variant="secondary" class="bg-amber-100 text-amber-800 hover:bg-amber-100">
-					{columns.length} items
-				</Badge>
-				<p class="hidden text-[11px] text-gray-500 md:block">
+				<div class="flex items-center gap-2">
+					<Pill class="size-3.5 text-stone-500" />
+					<h2 id="medication-title" class="text-xs font-semibold text-stone-900">Medication</h2>
+					<span class="text-[10px] text-stone-400">· {columns.length} items</span>
+				</div>
+
+				<p class="hidden text-[10px] text-stone-500 md:block">
 					Click a day number to toggle <span class="font-semibold text-sky-700">Water Only</span>.
 				</p>
 			</div>
 
 			{#if columns.length === 0}
-				<p class="px-3 py-6 text-center text-xs text-gray-500">
+				<p class="px-3 py-6 text-center text-xs text-stone-500">
 					No medicines in the memory for this farm type yet. Use “Medication memory” to add some.
 				</p>
 			{/if}
@@ -110,43 +124,24 @@
 				<Table.Root class="w-max min-w-full border-separate border-spacing-0 text-xs">
 					<Table.Header>
 						<Table.Row class="border-0 hover:bg-transparent">
-							<Table.Head
-								class="sticky top-0 left-0 z-30 h-9 w-14 border-r border-b border-gray-300 bg-amber-100 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								Age
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								<div class="flex flex-col items-center leading-tight">
-									<span>Water / Bird</span>
-								</div>
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								Water Gallons
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								Water Liters
-							</Table.Head>
+							<Table.Head class={thAge}>Age</Table.Head>
+							<Table.Head class="{th} w-15">Water / Bird</Table.Head>
+							<Table.Head class="{th} w-15">Water Gallons</Table.Head>
+							<Table.Head class="{th} w-15">Water Liters</Table.Head>
 
 							{#each columns as col (col.id)}
-								<Table.Head
-									class="sticky top-0 z-20 h-9 min-w-32 border-r border-b border-gray-300 bg-amber-50 px-2 text-center"
-								>
-									<div class="flex flex-col items-center leading-tight">
+								<Table.Head class="{th} min-w-32">
+									<div class="flex flex-col items-center leading-tight normal-case">
 										<span
-											class="max-w-full truncate text-xs font-bold text-gray-900"
+											class="max-w-full truncate text-xs font-semibold tracking-normal text-stone-900"
 											title={col.name}
 										>
 											{col.name}
 										</span>
-										<span class="text-[9px] font-medium text-amber-700 uppercase"
-											>{col.value} {col.unit}</span
-										>
+										<span class="text-[9px] font-medium tracking-wider text-stone-500 uppercase">
+											{col.value}
+											{col.unit}
+										</span>
 									</div>
 								</Table.Head>
 							{/each}
@@ -156,13 +151,11 @@
 					<Table.Body>
 						{#each days as day (day.age)}
 							<Table.Row class="border-0 hover:bg-transparent">
-								<Table.Cell
-									class="sticky left-0 z-10 border-r border-b border-gray-200 bg-amber-50 p-0"
-								>
+								<Table.Cell class={tdAge}>
 									<button
 										type="button"
 										onclick={() => (day.waterOnly = !day.waterOnly)}
-										class="h-7 w-full px-2 text-center text-xs font-bold text-gray-900 transition hover:bg-amber-100 focus-visible:ring-1 focus-visible:ring-red-400 focus-visible:outline-none focus-visible:ring-inset"
+										class="h-7 w-full px-2 text-center text-xs font-semibold text-stone-900 transition hover:bg-stone-200 focus-visible:ring-1 focus-visible:ring-stone-400 focus-visible:outline-none focus-visible:ring-inset"
 										title={day.waterOnly ? 'Mark as medicated day' : 'Mark as water only'}
 										aria-pressed={day.waterOnly}
 									>
@@ -171,7 +164,7 @@
 								</Table.Cell>
 
 								<!-- Water per bird (editable) -->
-								<Table.Cell class="border-r border-b border-gray-200 p-0">
+								<Table.Cell class={td}>
 									<Input
 										value={day.perBird}
 										inputmode="decimal"
@@ -182,7 +175,7 @@
 								</Table.Cell>
 
 								<!-- Gallons (editable — recalculates liters + doses for this row) -->
-								<Table.Cell class="border-r border-b border-gray-200 p-0">
+								<Table.Cell class={td}>
 									<Input
 										value={gallonsInputValue(day)}
 										inputmode="decimal"
@@ -193,7 +186,7 @@
 								</Table.Cell>
 
 								<!-- Liters (calculated from gallons) -->
-								<Table.Cell class="border-r border-b border-gray-200 p-0">
+								<Table.Cell class={td}>
 									<Input
 										value={liters(day)}
 										readonly
@@ -207,7 +200,7 @@
 									{#if columns.length}
 										<Table.Cell
 											colspan={columns.length}
-											class="border-b border-sky-300 bg-sky-200 p-0 text-center text-xs font-bold tracking-widest text-sky-800 uppercase"
+											class="border-b border-sky-200 bg-sky-50 p-0 text-center text-[10px] font-semibold tracking-widest text-sky-700 uppercase"
 										>
 											<span class="inline-flex items-center gap-1">
 												<Droplets class="size-3" />
@@ -218,7 +211,7 @@
 								{:else}
 									{#each columns as col (col.id)}
 										{#if col.ages?.includes(day.age)}
-											<Table.Cell class="border-r border-b border-gray-200 p-0">
+											<Table.Cell class={td}>
 												<Input
 													value={dose(day, col)}
 													readonly
@@ -231,7 +224,7 @@
 										{:else}
 											<!-- not given at this age: locked -->
 											<Table.Cell
-												class="border-r border-b border-gray-200 bg-gray-100/70 p-0"
+												class="border-r border-b border-stone-200 bg-stone-100/70 p-0"
 												aria-disabled="true"
 											></Table.Cell>
 										{/if}
@@ -242,17 +235,22 @@
 					</Table.Body>
 				</Table.Root>
 			</div>
-		</div>
+		</section>
 
-		<div class="w-2xl overflow-hidden rounded-lg border border-red-100 bg-white shadow-sm">
+		<!-- ===================== VACCINATION ===================== -->
+		<section
+			aria-labelledby="vaccination-title"
+			class="w-2xl overflow-hidden rounded-lg border border-stone-200 bg-white"
+		>
+			<!-- Header -->
 			<div
-				class="flex flex-wrap items-center gap-2 border-b border-red-100 bg-gradient-to-r from-red-50 to-amber-50 px-3 py-2"
+				class="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 px-3 py-2"
 			>
-				<Syringe class="size-4 text-red-700" />
-				<h2 class="text-sm font-bold tracking-wide text-gray-900 uppercase">Vaccination</h2>
-				<Badge variant="secondary" class="bg-amber-100 text-amber-800 hover:bg-amber-100">
-					6 items
-				</Badge>
+				<div class="flex items-center gap-2">
+					<Syringe class="size-3.5 text-stone-500" />
+					<h2 id="vaccination-title" class="text-xs font-semibold text-stone-900">Vaccination</h2>
+					<span class="text-[10px] text-stone-400">· 6 items</span>
+				</div>
 			</div>
 
 			<div
@@ -261,73 +259,36 @@
 				<Table.Root class="w-max min-w-full border-separate border-spacing-0 text-xs">
 					<Table.Header>
 						<Table.Row class="border-0 hover:bg-transparent">
-							<Table.Head
-								class="sticky top-0 left-0 z-30 h-9 w-14 border-r border-b border-gray-300 bg-amber-100 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								Age
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								<div class="flex flex-col items-center leading-tight">
-									<span>Gal</span>
-								</div>
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								L
-							</Table.Head>
-
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								NBL
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								Gumboro
-							</Table.Head>
-							<Table.Head
-								class="sticky top-0 z-20 h-9 w-15 border-r border-b border-gray-300 bg-amber-50 px-2 text-center text-xs font-bold text-gray-900"
-							>
-								Vac Safe
-							</Table.Head>
+							<Table.Head class={thAge}>Age</Table.Head>
+							<Table.Head class="{th} w-15">Gal</Table.Head>
+							<Table.Head class="{th} w-15">L</Table.Head>
+							<Table.Head class="{th} w-15">NBL</Table.Head>
+							<Table.Head class="{th} w-15">Gumboro</Table.Head>
+							<Table.Head class="{th} w-15">Vac Safe</Table.Head>
 						</Table.Row>
 					</Table.Header>
 
 					<Table.Body>
 						{#each vaccination as row (row.age)}
 							<Table.Row class="border-0 hover:bg-transparent">
-								<Table.Cell
-									class="sticky left-0 z-10 border-r border-b border-gray-200 bg-amber-50 p-0"
-								>
-									<div class="flex h-7 items-center justify-center text-xs font-bold text-gray-900">
+								<Table.Cell class={tdAge}>
+									<div
+										class="flex h-7 items-center justify-center text-xs font-semibold text-stone-900"
+									>
 										{row.age}
 									</div>
 								</Table.Cell>
-								<Table.Cell class="border-r border-b border-gray-200 p-0 text-center">
-									{fmt(row.gallons)}
-								</Table.Cell>
-								<Table.Cell class="border-r border-b border-gray-200 p-0 text-center">
-									{fmt(row.liters)}
-								</Table.Cell>
-								<Table.Cell class="border-r border-b border-gray-200 p-0 text-center">
-									{fmt(row.nbl)}
-								</Table.Cell>
-								<Table.Cell class="border-r border-b border-gray-200 p-0 text-center">
-									{fmt(row.gumboro)}
-								</Table.Cell>
-								<Table.Cell class="border-r border-b border-gray-200 p-0 text-center">
-									{fmt(row.vacSafe)}
-								</Table.Cell>
+								<Table.Cell class={tdStatic}>{fmt(row.gallons)}</Table.Cell>
+								<Table.Cell class={tdStatic}>{fmt(row.liters)}</Table.Cell>
+								<Table.Cell class={tdStatic}>{fmt(row.nbl)}</Table.Cell>
+								<Table.Cell class={tdStatic}>{fmt(row.gumboro)}</Table.Cell>
+								<Table.Cell class={tdStatic}>{fmt(row.vacSafe)}</Table.Cell>
 							</Table.Row>
 						{/each}
 					</Table.Body>
 				</Table.Root>
 			</div>
-		</div>
+		</section>
 	</div>
 
 	<!-- Vitamins summary, fed by the same snapshot -->
