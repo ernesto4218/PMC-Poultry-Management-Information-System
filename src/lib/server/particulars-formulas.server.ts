@@ -6,6 +6,24 @@ import { registerQtyFormula } from '#lib/server/services/particulars-memories.se
 // The -1e-9 absorbs float drift (e.g. 1.7 * 10 = 17.000000000000002)
 // so we don't accidentally bump a value that's already "on" the decimal.
 const roundUpTo1 = (n: number): number => Math.ceil(n * 10 - 1e-9) / 10;
+const RICE_HULL_FACTOR = 18;
+
+function calcRiceHull(farm: { volume: number; type?: string }): number {
+	// If the factor ever depends on farm type (e.g. 'ccs'), change it here only.
+	return (farm.volume / 1000) * RICE_HULL_FACTOR;
+}
+
+async function getFarmOrThrow(ctx: any) {
+	const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
+	if (!code) {
+		throw new Error('Missing "code" parameter (farm code).');
+	}
+	const farm = await FarmService.getFarmByCode(code);
+	if (!farm) {
+		throw new Error(`No farm found with code "${code}".`);
+	}
+	return { code, farm };
+}
 
 let initialised = false;
 
@@ -160,24 +178,25 @@ export function registerParticularsFormulas() {
 		return amount;
 	});
 
-	registerQtyFormula('rice-hull-(volume/1000)x25', async (params, ctx) => {
-		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
-		const farm = await FarmService.getFarmByCode(code);
+	registerQtyFormula('rice-hull-(volume/1000)x18', async (params, ctx) => {
+		const { code, farm } = await getFarmOrThrow(ctx);
 
-		if (!farm) {
-			throw new Error('Missing "code" parameter (farm code).');
+		const value = roundUpTo1(calcRiceHull(farm));
+
+		if (!Number.isFinite(value) || value < 0) {
+			throw new Error(`Invalid volume for farm code "${code}".`);
 		}
+		return value;
+	});
 
-		if (!code) {
-			throw new Error('Missing "code" parameter (farm code).');
-		}
+	registerQtyFormula('sacking-iti-(ricehull+crh)', async (params, ctx) => {
+		const { code, farm } = await getFarmOrThrow(ctx);
 
-		// const farm = await FarmService.getFarmByCode(code);
-		// if (!farm) {
-		// 	throw new Error(`No farm found with code "${code}".`);
-		// }
+		const valuericehull = calcRiceHull(farm); // the 18 now comes from here
+		const valuecrh = (farm.volume / 1000) * 10;
 
-		const value = roundUpTo1((farm.volume / 1000) * 25);
+		// Add first, round once at the end.
+		const value = roundUpTo1(valuericehull + valuecrh);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
@@ -223,30 +242,6 @@ export function registerParticularsFormulas() {
 		}
 
 		const value = roundUpTo1((farm.volume / 1000) * 10);
-
-		if (!Number.isFinite(value) || value < 0) {
-			throw new Error(`Invalid volume for farm code "${code}".`);
-		}
-		return value;
-	});
-
-	registerQtyFormula('sacking-iti-(ricehull+crh)', async (params, ctx) => {
-		const code = String(ctx?.code ?? ctx?.farmId ?? '').trim();
-		const farm = await FarmService.getFarmByCode(code);
-
-		if (!farm) {
-			throw new Error('Missing "code" parameter (farm code).');
-		}
-
-		if (!code) {
-			throw new Error('Missing "code" parameter (farm code).');
-		}
-
-		const valuericehull = (farm.volume / 1000) * 25;
-		const valuecrh = (farm.volume / 1000) * 10;
-
-		// Add first, round once at the end, so the sum isn't off by rounding each part.
-		const value = roundUpTo1(valuericehull + valuecrh);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
@@ -762,7 +757,7 @@ export function registerParticularsFormulas() {
 			throw new Error('Missing "code" parameter (farm code).');
 		}
 
-		const value = roundUpTo1(((((8.5 * farm.volume) / 1000) * 3.8) / 100) * 3 + 1);
+		const value = Math.round(((((8.5 * farm.volume) / 1000) * 3.8) / 100) * 3);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);

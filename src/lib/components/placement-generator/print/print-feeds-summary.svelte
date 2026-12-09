@@ -8,13 +8,15 @@
 		volume,
 		type,
 		particulars,
-		blockDisplays = {}
+		blockDisplays = {},
+		blockPerBirdGrand
 	}: {
 		feeds: any;
 		volume: number;
 		type: string;
 		particulars: any;
 		blockDisplays?: BlockDisplays;
+		blockPerBirdGrand: number;
 	} = $props();
 
 	const basis = $derived(getComputationBasis(type, volume));
@@ -53,6 +55,12 @@
 	const totalPerChickValue = $derived(
 		(feeds?.groups ?? []).reduce((sum: number, g: any) => sum + groupPerChickValue(g), 0)
 	);
+
+	$effect(() => {
+		console.log(' broodingPerBird from print', broodingPerBird);
+		console.log(' growingPerBird from print ', growingPerBird);
+		console.log(' bockdisplays from print ', blockDisplays);
+	});
 </script>
 
 <div class="grid grid-cols-2 items-start gap-x-3 gap-y-3">
@@ -276,16 +284,16 @@
 					<tr class="bg-gray-100">
 						<td class="border-t border-gray-400 px-0.5 text-[7px] font-bold uppercase">Subtotal</td>
 						<td class="border-t border-gray-400 px-0.5 text-right text-[7px] tabular-nums">
-							{formatPerChick(broodingPerBird?.grand ?? 0)}
+							{formatPerChick(broodingPerBird?.perBird.grand ?? 0)}
 						</td>
 						<td class="border-t border-gray-400 px-0.5 text-right text-[7px] tabular-nums">
-							{formatPerChick(growingPerBird?.grand ?? 0)}
+							{formatPerChick(growingPerBird?.perBird.grand ?? 0)}
 						</td>
 					</tr>
 					<tr>
 						<td class="px-0.5 text-[7px] font-bold uppercase">Total per bird</td>
 						<td colspan="2" class="px-0.5 text-right text-[7px] font-bold tabular-nums">
-							{formatPerChick(particulars?.overallPerBird ?? 0)}
+							{formatPerChick(blockPerBirdGrand ?? 0)}
 						</td>
 					</tr>
 				</tfoot>

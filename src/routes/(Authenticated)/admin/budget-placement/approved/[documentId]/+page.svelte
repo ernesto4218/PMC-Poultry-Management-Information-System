@@ -31,14 +31,27 @@
 
 	// ---------- BLOCK DISPLAYS ----------
 	// Prefer the frozen value from the snapshot (new records).
-	// Fall back to a live recompute for legacy records that predate blockDisplays.
-	const frozenBlockDisplays = $derived(
-		((snap as any)?.blockDisplays ?? null) as BlockDisplays | null
-	);
+	// Fall back to a live recompute for legacy records that predate blockDisplays
+	// (an empty {} counts as missing).
+	const frozenBlockDisplays = $derived.by(() => {
+		const f = (snap as any)?.blockDisplays;
+		return f && Object.keys(f).length > 0 ? (f as BlockDisplays) : null;
+	});
 
 	let liveBlockDisplays = $state<BlockDisplays>({});
 
 	const blockDisplays = $derived<BlockDisplays>(frozenBlockDisplays ?? liveBlockDisplays);
+
+	// ---------- TOTALS ----------
+	const sumPerBird = (d: Record<string, any> | null | undefined) =>
+		Object.values(d ?? {}).reduce((s, x: any) => s + (Number(x?.perBird?.grand) || 0), 0);
+
+	const hasDisplays = $derived(Object.keys(blockDisplays).length > 0);
+
+	// Sum of every block's perBird.grand; falls back to the saved total until displays exist
+	const blockPerBirdGrand = $derived(
+		hasDisplays ? sumPerBird(blockDisplays) : Number((snap as any)?.totals?.perBirdGrand) || 0
+	);
 
 	// ---------- PRINT DIALOG PROPS (all from the frozen snapshot) ----------
 	const printBatch = $derived({
@@ -144,6 +157,7 @@
 						loading={false}
 						error={null}
 						{blockDisplays}
+						{blockPerBirdGrand}
 					/>
 				{/if}
 
@@ -245,6 +259,7 @@
 						type={snap.farm?.type ?? ''}
 						particulars={snap.particulars}
 						{blockDisplays}
+						{blockPerBirdGrand}
 					/>
 				{/if}
 			</div>

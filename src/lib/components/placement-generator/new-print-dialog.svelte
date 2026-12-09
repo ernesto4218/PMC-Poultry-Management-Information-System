@@ -21,7 +21,8 @@
 		vitaminsCategory = null,
 		loading = false,
 		error = null,
-		blockDisplays = {}
+		blockDisplays = {},
+		blockPerBirdGrand
 	}: {
 		batch: any;
 		farm: any;
@@ -33,6 +34,7 @@
 		loading?: boolean;
 		error?: string | null;
 		blockDisplays?: BlockDisplays;
+		blockPerBirdGrand: number;
 	} = $props();
 
 	const volume = $derived(batch?.volume ?? 0);
@@ -160,6 +162,10 @@
 			unmount();
 		};
 	});
+
+	$effect(() => {
+		console.log('blockDisplays from new print ', blockDisplays);
+	});
 </script>
 
 <Dialog.Root>
@@ -212,6 +218,8 @@
 										volume={feeds.volume ?? volume}
 										type={farm.type}
 										particulars={memory?.particulars}
+										{blockPerBirdGrand}
+										{blockDisplays}
 									/>
 								</div>
 							{/if}

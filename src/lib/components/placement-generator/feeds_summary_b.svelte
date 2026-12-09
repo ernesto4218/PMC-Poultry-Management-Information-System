@@ -81,7 +81,7 @@
 	$effect(() => {
 		totalPerChick = totalPerChickValue;
 
-		console.log('particulars : ', particulars);
+		console.log('particulars from: ', particulars);
 	});
 </script>
 

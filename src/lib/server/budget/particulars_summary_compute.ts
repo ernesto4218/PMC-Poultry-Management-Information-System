@@ -85,7 +85,7 @@ const perBirdOf = (
 				// Second block (growing) -> net volume
 				divisor = midVolume;
 			} else {
-				divisor = midVolume;
+				divisor = netVolume;
 			}
 
 			if (blockKey === 'growing') {
