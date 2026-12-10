@@ -8,6 +8,7 @@
 		addDaysToDate,
 		formatPerChick
 	} from '#lib/utils/format.ts';
+	import type { BlockDisplays } from '../particulars-table.svelte';
 
 	let {
 		block,
@@ -15,7 +16,8 @@
 		vitaminsCategory = null,
 		dateSet,
 		birdcount,
-		midVolume
+		midVolume,
+		blockDisplays = {}
 	}: {
 		block: any;
 		vitamins?: any[];
@@ -23,6 +25,7 @@
 		dateSet: string;
 		birdcount: number;
 		midVolume: number;
+		blockDisplays?: BlockDisplays;
 	} = $props();
 
 	const display = $derived.by(() => {
@@ -232,7 +235,9 @@
 				{/each}
 
 				<td class="px-0.5 text-right text-[7px] font-bold tabular-nums">
-					{formatPerChick(display.perBird.grand)}
+					{formatPerChick(
+						blockDisplays?.all ? blockDisplays.all.perBird?.grand : display?.perBird?.grand
+					)}
 				</td>
 			</tr>
 		</tfoot>

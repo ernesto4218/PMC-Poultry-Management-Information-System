@@ -17,6 +17,7 @@
 		UserCircle,
 		FileText
 	} from '@lucide/svelte';
+	import PhotoScanOverlay from '#lib/components/validator/photo-scan-overlay.svelte';
 
 	type NavIcon = typeof LayoutDashboard;
 	type NavItem = { title: string; url: string; icon: NavIcon; exact?: boolean };
@@ -42,10 +43,30 @@
 	let user = $derived(data.session.user);
 	let menuOpen = $state(false);
 
+	// ---- Scan overlay state ----
+	type Scan = { src: string; status: 'scanning' | 'success' | 'error'; message: string };
+	let scan = $state<Scan | null>(null);
+
+	const MIN_SCAN_MS = 1500; // so the animation doesn't flash by on fast responses
+	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+	function setScan(status: Scan['status'], message = '') {
+		if (scan) scan = { ...scan, status, message };
+	}
+
+	function closeScan() {
+		if (scan) URL.revokeObjectURL(scan.src);
+		scan = null;
+	}
+
 	// ---- Camera (capture + preview + retake all live in camera-capture.svelte) ----
 	let camera: ReturnType<typeof CameraCapture> | undefined;
 
 	async function upload(p: CapturedPhoto) {
+		// camera-capture revokes its own preview URL before calling us, so make a new one
+		closeScan();
+		scan = { src: URL.createObjectURL(p.file), status: 'scanning', message: '' };
+
 		const fd = new FormData();
 		fd.set('file', p.file);
 		fd.set('latitude', String(p.latitude));
@@ -54,12 +75,21 @@
 		fd.set('address', p.address ?? '');
 		fd.set('capturedAt', p.capturedAt);
 
-		const res = await fetch('/api/photos', { method: 'POST', body: fd });
-		if (!res.ok) {
-			toast.error((await res.json().catch(() => null))?.message ?? 'Upload failed');
-			return;
+		try {
+			const [res] = await Promise.all([
+				fetch('/api/photos', { method: 'POST', body: fd }),
+				wait(MIN_SCAN_MS)
+			]);
+			const body = await res.json().catch(() => null);
+
+			if (!res.ok) {
+				setScan('error', body?.message ?? 'Upload failed. Try again.');
+				return;
+			}
+			setScan('success', body?.message ?? 'Photo uploaded');
+		} catch {
+			setScan('error', 'No connection. Check your internet and try again.');
 		}
-		toast.success('Photo uploaded');
 	}
 
 	// ---- Long-press menu on the FAB ----
@@ -106,6 +136,14 @@
 
 <!-- Camera + preview dialog + file-picker fallback -->
 <CameraCapture bind:this={camera} onCapture={upload} />
+{#if scan}
+	<PhotoScanOverlay
+		src={scan.src}
+		status={scan.status}
+		message={scan.message}
+		onclose={closeScan}
+	/>
+{/if}
 
 <!-- Mobile only bottom bar -->
 <nav

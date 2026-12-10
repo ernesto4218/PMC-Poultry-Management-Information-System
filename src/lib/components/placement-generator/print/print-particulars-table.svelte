@@ -56,6 +56,7 @@
 				{dateSet}
 				{birdcount}
 				midVolume={particulars.midVolume}
+				{blockDisplays}
 			/>
 		{/each}
 	{/if}

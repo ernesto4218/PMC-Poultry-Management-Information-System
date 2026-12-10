@@ -345,7 +345,7 @@
 	>
 		<!-- GPS status (top-left) -->
 		<div
-			class="absolute top-4 left-4 z-10 max-w-[70%] rounded-full px-3 py-2 text-xs font-medium text-white backdrop-blur {gps
+			class="absolute top-4 left-4 z-10 max-w-[70%] rounded-lg px-3 py-2 text-xs font-medium text-white backdrop-blur {gps
 				? 'bg-green-600/70'
 				: 'bg-red-600/70'}"
 			role="status"
