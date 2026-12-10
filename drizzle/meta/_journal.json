@@ -267,6 +267,20 @@
       "when": 1796815128267,
       "tag": "0037_bouncy_apocalypse",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "5",
+      "when": 1796872356391,
+      "tag": "0038_vengeful_bishop",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "5",
+      "when": 1796884049534,
+      "tag": "0039_wakeful_silver_surfer",
+      "breakpoints": true
     }
   ]
 }

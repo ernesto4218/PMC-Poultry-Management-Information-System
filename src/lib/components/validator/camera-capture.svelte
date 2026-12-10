@@ -1,4 +1,4 @@
-<!-- src/lib/components/camera-capture.svelte -->
+<!-- src/lib/components/validator/camera-capture.svelte -->
 <script module lang="ts">
 	export type CapturedPhoto = {
 		file: File;
@@ -19,19 +19,22 @@
 	import { Dialog } from 'bits-ui';
 	import { reverseGeocode } from '#lib/mapbox.ts';
 
-	/** Called only when the user confirms with "Use photo". */
+	/** Called only when the user confirms with "Upload Photo". */
 	let { onCapture }: { onCapture: (photo: CapturedPhoto) => void | Promise<void> } = $props();
 
 	type Fix = { latitude: number; longitude: number; accuracy: number };
 
 	// ---- Camera state ----
 	let isOpen = $state(false);
-	let starting = false;
+	let starting = $state(false);
+	let capturing = $state(false);
+	let cropToBox = $state(true);
 
 	let fileInput: HTMLInputElement | undefined;
 	let videoEl: HTMLVideoElement | undefined;
+	let guideBoxEl: HTMLDivElement | undefined;
 	let mediaStream: MediaStream | undefined;
-	let facingMode: 'environment' | 'user' = 'environment';
+	let facingMode = $state<'environment' | 'user'>('environment');
 
 	// ---- GPS state ----
 	const GPS_OPTIONS: PositionOptions = {
@@ -39,10 +42,16 @@
 		timeout: 15000,
 		maximumAge: 0
 	};
+	const GPS_PROMPT_WAIT_MS = 10000;
 
 	let gps = $state<Fix | null>(null);
 	let gpsError = $state<string | null>(null);
+	let gpsDenied = $state(false);
 	let gpsWatchId: number | undefined;
+
+	let gpsSettled: Promise<void> = Promise.resolve();
+	let settleGps: (() => void) | undefined;
+	let permStatus: PermissionStatus | undefined;
 
 	function toFix(pos: GeolocationPosition): Fix {
 		return {
@@ -69,9 +78,11 @@
 		stopGps();
 		gps = null;
 		gpsError = null;
+		gpsSettled = new Promise<void>((resolve) => (settleGps = resolve));
 
 		if (!('geolocation' in navigator)) {
 			gpsError = 'This device does not support GPS location.';
+			settleGps?.();
 			return;
 		}
 
@@ -79,11 +90,14 @@
 			(pos) => {
 				gps = toFix(pos);
 				gpsError = null;
+				gpsDenied = false;
+				settleGps?.();
 			},
 			(err) => {
-				// Keep the last good fix on a plain timeout; clear it if GPS is off/denied
 				if (err.code !== err.TIMEOUT || !gps) gps = null;
+				if (err.code === err.PERMISSION_DENIED) gpsDenied = true;
 				gpsError = gpsErrorMessage(err);
+				settleGps?.();
 			},
 			GPS_OPTIONS
 		);
@@ -92,6 +106,12 @@
 	function stopGps() {
 		if (gpsWatchId !== undefined) navigator.geolocation.clearWatch(gpsWatchId);
 		gpsWatchId = undefined;
+		settleGps?.();
+	}
+
+	function retryGps() {
+		gpsDenied = false;
+		startGps();
 	}
 
 	function getPosition(): Promise<GeolocationPosition> {
@@ -100,7 +120,29 @@
 		);
 	}
 
-	// ---- Preview state (exactly one captured image at a time) ----
+	async function watchGeoPermission(): Promise<PermissionState | null> {
+		unwatchGeoPermission();
+		try {
+			if (!navigator.permissions?.query) return null;
+			const status = await navigator.permissions.query({ name: 'geolocation' });
+			permStatus = status;
+			gpsDenied = status.state === 'denied';
+			status.onchange = () => {
+				gpsDenied = status.state === 'denied';
+				if (status.state === 'granted' && !gps) startGps();
+			};
+			return status.state;
+		} catch {
+			return null;
+		}
+	}
+
+	function unwatchGeoPermission() {
+		if (permStatus) permStatus.onchange = null;
+		permStatus = undefined;
+	}
+
+	// ---- Preview state ----
 	type Preview = {
 		file: File;
 		url: string;
@@ -126,7 +168,6 @@
 			geocoding: true
 		};
 
-		// Look up the address with Mapbox in the background
 		const controller = new AbortController();
 		geocodeAbort = controller;
 
@@ -188,7 +229,6 @@
 			audio: false
 		});
 
-		// Modal was closed while the permission prompt / camera was starting
 		if (!isOpen) {
 			stream.getTracks().forEach((t) => t.stop());
 			return;
@@ -202,6 +242,46 @@
 		}
 	}
 
+	/**
+	 * Computes the source crop rectangle in raw video pixel coordinates
+	 * corresponding to `guideBoxEl` over an `object-cover` `videoEl`.
+	 */
+	function getBoxCropRect(
+		video: HTMLVideoElement,
+		box: HTMLElement
+	): { sx: number; sy: number; sw: number; sh: number } | null {
+		const vw = video.videoWidth;
+		const vh = video.videoHeight;
+		if (!vw || !vh) return null;
+
+		const vRect = video.getBoundingClientRect();
+		const bRect = box.getBoundingClientRect();
+		if (!vRect.width || !vRect.height || !bRect.width || !bRect.height) return null;
+
+		const scale = Math.max(vRect.width / vw, vRect.height / vh);
+		const renderedW = vw * scale;
+		const renderedH = vh * scale;
+		const offsetX = vRect.left + (vRect.width - renderedW) * 0.5;
+		const offsetY = vRect.top + (vRect.height - renderedH) * 0.5;
+
+		const rawX = (bRect.left - offsetX) / scale;
+		const rawY = (bRect.top - offsetY) / scale;
+		const rawW = bRect.width / scale;
+		const rawH = bRect.height / scale;
+
+		const sx = Math.max(0, Math.min(vw - 1, Math.round(rawX)));
+		const sy = Math.max(0, Math.min(vh - 1, Math.round(rawY)));
+		const ex = Math.max(sx + 1, Math.min(vw, Math.round(rawX + rawW)));
+		const ey = Math.max(sy + 1, Math.min(vh, Math.round(rawY + rawH)));
+
+		return {
+			sx,
+			sy,
+			sw: Math.max(1, ex - sx),
+			sh: Math.max(1, ey - sy)
+		};
+	}
+
 	/** Open the camera. Call from a user gesture (click/tap). */
 	export async function open() {
 		if (starting || isOpen) return;
@@ -211,9 +291,22 @@
 			if (!navigator.mediaDevices?.getUserMedia) {
 				throw new Error('getUserMedia not supported');
 			}
-			isOpen = true; // render <video> first
-			startGps(); // begin looking for a GPS fix right away
-			await tick(); // wait for bind:this to populate videoEl
+
+			isOpen = true;
+
+			const permState = await watchGeoPermission();
+			startGps();
+
+			if (permState !== 'granted' && permState !== 'denied') {
+				await Promise.race([
+					gpsSettled,
+					new Promise<void>((resolve) => setTimeout(resolve, GPS_PROMPT_WAIT_MS))
+				]);
+			}
+
+			if (!isOpen) return;
+
+			await tick();
 			await startStream();
 		} catch (err) {
 			console.error('Camera access failed:', err);
@@ -229,8 +322,10 @@
 		isOpen = false;
 		stopStream();
 		stopGps();
+		unwatchGeoPermission();
 		gps = null;
 		gpsError = null;
+		gpsDenied = false;
 	}
 
 	async function flip() {
@@ -243,15 +338,16 @@
 		}
 	}
 
-	let capturing = false;
-
 	async function capture() {
-		if (capturing) return; // ignore double taps
+		if (capturing) return;
 
-		// Snapshot the GPS fix at the moment of capture; no GPS = no photo
 		const fix = gps;
 		if (!fix) {
-			toast.error(gpsError ?? 'Waiting for GPS. You can’t take a photo without a location.');
+			toast.error(
+				gpsDenied
+					? 'Location is blocked for this site. Enable it in your browser settings.'
+					: (gpsError ?? 'Waiting for GPS. You can’t take a photo without a location.')
+			);
 			return;
 		}
 
@@ -260,18 +356,39 @@
 			toast.error('Camera is not ready yet. Try again.');
 			return;
 		}
-		capturing = true;
 
+		capturing = true;
 		try {
-			// Grab the current frame instantly
+			const cropRect = cropToBox && guideBoxEl ? getBoxCropRect(video, guideBoxEl) : null;
+
 			const canvas = document.createElement('canvas');
-			canvas.width = video.videoWidth;
-			canvas.height = video.videoHeight;
+			if (cropRect) {
+				canvas.width = cropRect.sw;
+				canvas.height = cropRect.sh;
+			} else {
+				canvas.width = video.videoWidth;
+				canvas.height = video.videoHeight;
+			}
+
 			const ctx = canvas.getContext('2d');
 			if (!ctx) throw new Error('2d context unavailable');
-			ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-			// Frame is saved, so turn the camera off right away
+			if (cropRect) {
+				ctx.drawImage(
+					video,
+					cropRect.sx,
+					cropRect.sy,
+					cropRect.sw,
+					cropRect.sh,
+					0,
+					0,
+					canvas.width,
+					canvas.height
+				);
+			} else {
+				ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+			}
+
 			close();
 
 			const blob = await new Promise<Blob | null>((resolve) =>
@@ -288,7 +405,33 @@
 		}
 	}
 
-	// File-picker fallback: still requires a GPS fix before the preview opens
+	async function normalizeToJpeg(file: File): Promise<File> {
+		if (!file.size) throw new Error('Selected file is empty');
+		if (file.type === 'image/jpeg') return file;
+
+		const bitmap = await createImageBitmap(file);
+		try {
+			const maxSide = 2200;
+			const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+			const canvas = document.createElement('canvas');
+			canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+			canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+
+			const ctx = canvas.getContext('2d');
+			if (!ctx) throw new Error('2d context unavailable');
+			ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+			const blob = await new Promise<Blob | null>((resolve) =>
+				canvas.toBlob(resolve, 'image/jpeg', 0.92)
+			);
+			if (!blob) throw new Error('Failed to convert image to JPEG');
+
+			return new File([blob], `upload_${Date.now()}.jpg`, { type: 'image/jpeg' });
+		} finally {
+			bitmap.close();
+		}
+	}
+
 	async function handleFileChange(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
@@ -301,13 +444,15 @@
 		}
 
 		try {
-			const pos = await getPosition();
-			showPreview(file, toFix(pos));
+			const [pos, jpegFile] = await Promise.all([getPosition(), normalizeToJpeg(file)]);
+			showPreview(jpegFile, toFix(pos));
 		} catch (err) {
 			toast.error(
 				err instanceof GeolocationPositionError
 					? gpsErrorMessage(err)
-					: 'Could not get your location.'
+					: err instanceof Error
+						? err.message
+						: 'Could not process the selected photo or location.'
 			);
 		}
 	}
@@ -317,13 +462,14 @@
 		return () => {
 			stopStream();
 			stopGps();
+			unwatchGeoPermission();
 			geocodeAbort?.abort();
 			if (preview) URL.revokeObjectURL(preview.url);
 		};
 	});
 </script>
 
-<!-- Hidden file input (fallback) — kept in layout, NOT display:none -->
+<!-- Hidden file input (fallback) -->
 <input
 	bind:this={fileInput}
 	type="file"
@@ -343,25 +489,38 @@
 		aria-modal="true"
 		aria-label="Camera"
 	>
-		<!-- GPS status (top-left) -->
-		<div
-			class="absolute top-4 left-4 z-10 max-w-[70%] rounded-lg px-3 py-2 text-xs font-medium text-white backdrop-blur {gps
-				? 'bg-green-600/70'
-				: 'bg-red-600/70'}"
-			role="status"
-		>
-			{#if gps}
-				GPS ready · ±{Math.round(gps.accuracy)} m
-			{:else}
-				{gpsError ?? 'Getting GPS location…'}
-			{/if}
+		<!-- Top status + Auto-crop toggle -->
+		<div class="absolute top-4 right-16 left-4 z-20 flex flex-wrap items-center gap-2">
+			<div
+				class="pointer-events-none rounded-lg px-3 py-2 text-xs font-medium text-white backdrop-blur {gps
+					? 'bg-green-600/75'
+					: 'bg-red-600/75'}"
+				role="status"
+			>
+				{#if gps}
+					GPS ready · ±{Math.round(gps.accuracy)} m
+				{:else}
+					{gpsError ?? 'Getting GPS location…'}
+				{/if}
+			</div>
+
+			<button
+				type="button"
+				onclick={() => (cropToBox = !cropToBox)}
+				aria-pressed={cropToBox}
+				class="rounded-lg px-3 py-2 text-xs font-medium backdrop-blur transition {cropToBox
+					? 'bg-emerald-500/85 text-black'
+					: 'bg-black/65 text-white/85'}"
+			>
+				{cropToBox ? 'Auto-crop: ON' : 'Auto-crop: OFF'}
+			</button>
 		</div>
 
-		<!-- Close button (top-right) -->
+		<!-- Close button -->
 		<button
 			type="button"
 			onclick={close}
-			class="absolute top-4 right-4 z-10 flex size-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur"
+			class="absolute top-4 right-4 z-20 flex size-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur"
 			aria-label="Close camera"
 		>
 			✕
@@ -371,25 +530,94 @@
 		<video bind:this={videoEl} autoplay playsinline muted class="h-full w-full flex-1 object-cover"
 		></video>
 
+		<!-- Paper alignment guide box overlay -->
+		<div
+			class="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center px-7 pt-16 pb-28"
+			aria-hidden="true"
+		>
+			<div
+				bind:this={guideBoxEl}
+				class="relative flex aspect-[3/4] max-h-full w-full max-w-sm items-end justify-center rounded-2xl border border-dashed transition-colors {cropToBox
+					? 'border-white/50 shadow-[0_0_0_9999px_rgba(0,0,0,0.38)]'
+					: 'border-white/25'}"
+			>
+				<!-- Corner brackets -->
+				<span
+					class="absolute -top-0.5 -left-0.5 size-7 rounded-tl-2xl border-t-4 border-l-4 {cropToBox
+						? 'border-emerald-400'
+						: 'border-white/50'}"
+				></span>
+				<span
+					class="absolute -top-0.5 -right-0.5 size-7 rounded-tr-2xl border-t-4 border-r-4 {cropToBox
+						? 'border-emerald-400'
+						: 'border-white/50'}"
+				></span>
+				<span
+					class="absolute -bottom-0.5 -left-0.5 size-7 rounded-bl-2xl border-b-4 border-l-4 {cropToBox
+						? 'border-emerald-400'
+						: 'border-white/50'}"
+				></span>
+				<span
+					class="absolute -right-0.5 -bottom-0.5 size-7 rounded-br-2xl border-r-4 border-b-4 {cropToBox
+						? 'border-emerald-400'
+						: 'border-white/50'}"
+				></span>
+
+				<!-- Helper prompt -->
+				<div
+					class="mb-3 rounded-full bg-black/75 px-3.5 py-1.5 text-center text-xs font-medium text-white backdrop-blur"
+				>
+					{cropToBox ? 'Fit the paper inside the box to auto-crop' : 'Full frame capture'}
+				</div>
+			</div>
+		</div>
+
+		<!-- GPS blocking message -->
+		{#if !gps}
+			<div
+				class="absolute inset-x-4 top-20 z-20 space-y-3 rounded-xl bg-black/80 p-4 text-sm text-white backdrop-blur"
+				role="alert"
+			>
+				{#if gpsDenied}
+					<p class="font-semibold">Location is blocked</p>
+					<p class="text-white/80">
+						Photos need your location. Tap the lock/site-settings icon in your browser's address
+						bar, set Location to “Allow”, then try again. Also make sure GPS is turned on in your
+						device settings.
+					</p>
+				{:else}
+					<p class="font-semibold">Waiting for location</p>
+					<p class="text-white/80">
+						{gpsError ?? 'Getting GPS location…'} You can’t take a photo until a location is found.
+					</p>
+				{/if}
+				<button
+					type="button"
+					onclick={retryGps}
+					class="rounded-lg bg-white/20 px-3 py-2 text-xs font-semibold active:bg-white/30"
+				>
+					Try again
+				</button>
+			</div>
+		{/if}
+
 		<!-- Controls -->
 		<div
-			class="absolute inset-x-0 bottom-0 flex items-center justify-between gap-6 bg-gradient-to-t from-black/70 to-transparent px-8 pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
+			class="absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-6 bg-gradient-to-t from-black/75 to-transparent px-8 pt-10 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
 		>
-			<!-- spacer to keep shutter centered -->
 			<div class="w-16"></div>
 
-			<!-- Shutter (disabled until GPS fix) -->
 			<button
 				type="button"
 				onclick={capture}
-				disabled={!gps}
+				disabled={!gps || capturing}
+				aria-disabled={!gps || capturing}
 				class="flex size-20 items-center justify-center rounded-full bg-white/25 ring-4 ring-white/40 backdrop-blur transition active:scale-95 disabled:opacity-40"
-				aria-label="Capture photo"
+				aria-label={capturing ? 'Capturing photo' : 'Capture photo'}
 			>
 				<div class="size-14 rounded-full bg-white"></div>
 			</button>
 
-			<!-- Flip camera -->
 			<button
 				type="button"
 				onclick={flip}
@@ -402,7 +630,7 @@
 	</div>
 {/if}
 
-<!-- Preview dialog (opens after capture) -->
+<!-- Preview dialog -->
 <Dialog.Root
 	open={preview !== null}
 	onOpenChange={(o) => {
@@ -428,7 +656,6 @@
 					class="min-h-0 w-full flex-1 rounded-xl bg-gray-100 object-contain"
 				/>
 
-				<!-- Location details -->
 				<div class="space-y-1 rounded-xl bg-gray-50 p-3 text-sm">
 					<p class="font-mono text-xs text-gray-700">
 						{preview.fix.latitude.toFixed(6)}, {preview.fix.longitude.toFixed(6)}

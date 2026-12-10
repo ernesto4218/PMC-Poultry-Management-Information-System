@@ -59,11 +59,14 @@
 		"vite": "^8.3.0"
 	},
 	"dependencies": {
+		"@techstark/opencv-js": "^5.0.0-release.1",
 		"html-to-image": "^1.11.13",
 		"html2canvas-pro": "^2.5.0",
 		"jsbarcode": "^3.12.3",
 		"jspdf": "^4.2.1",
 		"mapbox-gl": "^3.36.0",
-		"qrcode": "^1.5.4"
+		"qrcode": "^1.5.4",
+		"scanic": "^1.8.0",
+		"sharp": "^0.35.6"
 	}
 }

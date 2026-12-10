@@ -44,26 +44,52 @@
 	let menuOpen = $state(false);
 
 	// ---- Scan overlay state ----
-	type Scan = { src: string; status: 'scanning' | 'success' | 'error'; message: string };
+	type Scan = {
+		src: string;
+		status: 'scanning' | 'success' | 'error';
+		message: string;
+		resultSrc?: string;
+		reviewUrl?: string;
+	};
 	let scan = $state<Scan | null>(null);
+	let redirectTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const MIN_SCAN_MS = 1500; // so the animation doesn't flash by on fast responses
+	const AUTO_REDIRECT_MS = 3000;
 	const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-	function setScan(status: Scan['status'], message = '') {
-		if (scan) scan = { ...scan, status, message };
+	function clearRedirectTimer() {
+		if (redirectTimer) {
+			clearTimeout(redirectTimer);
+			redirectTimer = undefined;
+		}
+	}
+
+	function setScan(status: Scan['status'], message = '', resultSrc?: string, reviewUrl?: string) {
+		if (scan) scan = { ...scan, status, message, resultSrc, reviewUrl };
 	}
 
 	function closeScan() {
+		clearRedirectTimer();
 		if (scan) URL.revokeObjectURL(scan.src);
 		scan = null;
+	}
+
+	async function continueToReview() {
+		const target = scan?.reviewUrl;
+		console.log('target ', target);
+		closeScan();
+		// if (target) {
+		// 	await goto(target);
+		// }
 	}
 
 	// ---- Camera (capture + preview + retake all live in camera-capture.svelte) ----
 	let camera: ReturnType<typeof CameraCapture> | undefined;
 
 	async function upload(p: CapturedPhoto) {
-		// camera-capture revokes its own preview URL before calling us, so make a new one
+		if (scan?.status === 'scanning') return;
+
 		closeScan();
 		scan = { src: URL.createObjectURL(p.file), status: 'scanning', message: '' };
 
@@ -74,19 +100,47 @@
 		fd.set('accuracy', String(p.accuracy));
 		fd.set('address', p.address ?? '');
 		fd.set('capturedAt', p.capturedAt);
+		// fd.set('mode', 'color'); // default is 'color' on the server — only set if you add a UI toggle
 
 		try {
 			const [res] = await Promise.all([
-				fetch('/api/photos', { method: 'POST', body: fd }),
+				fetch('/api/validator/photos', { method: 'POST', body: fd }),
 				wait(MIN_SCAN_MS)
 			]);
 			const body = await res.json().catch(() => null);
 
+			console.log('Result Body ', body);
+
 			if (!res.ok) {
-				setScan('error', body?.message ?? 'Upload failed. Try again.');
+				setScan('error', body?.message ?? body?.error ?? 'Upload failed. Try again.');
 				return;
 			}
-			setScan('success', body?.message ?? 'Photo uploaded');
+
+			const hasChecklist =
+				body?.extraction?.status === 'success' || body?.extraction?.status === 'partial_success';
+
+			const reviewUrl =
+				hasChecklist && body?.id ? `/validator/submissions?id=${body.id}` : undefined;
+
+			setScan(
+				'success',
+				hasChecklist
+					? body?.detected === false
+						? 'No page edges found — opening review in 3s…'
+						: 'Checklist extracted — opening review in 3s…'
+					: body?.detected === false
+						? 'No page edges found, so the whole photo was enhanced.'
+						: 'Document scanned',
+				body?.url,
+				reviewUrl
+			);
+
+			if (reviewUrl) {
+				clearRedirectTimer();
+				redirectTimer = setTimeout(() => {
+					void continueToReview();
+				}, AUTO_REDIRECT_MS);
+			}
 		} catch {
 			setScan('error', 'No connection. Check your internet and try again.');
 		}
@@ -139,10 +193,22 @@
 {#if scan}
 	<PhotoScanOverlay
 		src={scan.src}
+		resultSrc={scan.resultSrc}
 		status={scan.status}
 		message={scan.message}
-		onclose={closeScan}
+		onclose={scan.status === 'success' && scan.reviewUrl ? continueToReview : closeScan}
 	/>
+	{#if scan.status === 'success' && scan.reviewUrl}
+		<div class="fixed inset-x-0 bottom-8 z-[60] flex justify-center px-4">
+			<button
+				type="button"
+				onclick={continueToReview}
+				class="w-full max-w-sm rounded-xl bg-red-600 px-5 py-3 text-sm font-semibold text-white shadow-lg transition-transform active:scale-95"
+			>
+				Done — Open Review
+			</button>
+		</div>
+	{/if}
 {/if}
 
 <!-- Mobile only bottom bar -->

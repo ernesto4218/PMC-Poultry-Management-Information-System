@@ -11,7 +11,8 @@ import {
 	decimal,
 	tinyint,
 	text,
-	boolean
+	boolean,
+	mysqlEnum
 } from 'drizzle-orm/mysql-core';
 
 import type {
@@ -23,6 +24,7 @@ import type { BudgetReportSnapshot } from '#lib/budget/budget-snapshot.ts';
 import { driverStatuses } from '#lib/types/drivers.ts';
 import { truckStatuses } from '#lib/types/trucks.ts';
 import { user } from './auth.schema';
+import type { ChecklistData } from '#lib/types/checklist.ts';
 
 export type MedicationReportSnapshot = {
 	schemaVersion: 1 | 2;
@@ -1119,6 +1121,7 @@ export const photo = mysqlTable(
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
 		fileName: varchar('file_name', { length: 100 }).notNull(), // uuid.jpg, no path
+		originalFileName: varchar('original_file_name', { length: 100 }), // uuid.original.jpg, private audit copy
 		originalName: varchar('original_name', { length: 255 }).notNull().default(''),
 		mimeType: varchar('mime_type', { length: 50 }).notNull(),
 		size: int('size').notNull(), // bytes
@@ -1132,6 +1135,29 @@ export const photo = mysqlTable(
 	(t) => [
 		index('photo_user_created_idx').on(t.userId, t.createdAt),
 		index('photo_captured_idx').on(t.capturedAt)
+	]
+);
+
+export const checklistDraft = mysqlTable(
+	'checklist_draft',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		photoId: varchar('photo_id', { length: 36 })
+			.notNull()
+			.references(() => photo.id, { onDelete: 'cascade' }),
+		userId: varchar('user_id', { length: 36 })
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		status: mysqlEnum('status', ['draft', 'submitted']).notNull().default('draft'),
+		extractionStatus: varchar('extraction_status', { length: 20 }).notNull(),
+		data: json('data').$type<ChecklistData | null>(),
+		errors: json('errors').$type<{ field: string; issue: string }[] | null>(),
+		createdAt: timestamp('created_at').defaultNow().notNull(),
+		updatedAt: timestamp('updated_at').defaultNow().onUpdateNow().notNull()
+	},
+	(t) => [
+		index('draft_photo_idx').on(t.photoId),
+		index('draft_user_status_idx').on(t.userId, t.status)
 	]
 );
 

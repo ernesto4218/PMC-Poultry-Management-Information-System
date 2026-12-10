@@ -1,4 +1,3 @@
-<!-- src/lib/components/validator/photo-scan-overlay.svelte -->
 <script lang="ts">
 	import { CircleCheck, CircleX } from '@lucide/svelte';
 
@@ -6,6 +5,7 @@
 
 	let {
 		src,
+		resultSrc,
 		status,
 		message = '',
 		onclose,
@@ -13,17 +13,19 @@
 	}: {
 		/** Object URL (or any image URL) of the photo being scanned */
 		src: string;
+		/** URL of the processed document, shown after a successful scan */
+		resultSrc?: string;
 		status: ScanStatus;
 		/** Result text from the backend, shown on success / error */
 		message?: string;
 		/** Called when the overlay should go away */
 		onclose: () => void;
-		/** Success state closes itself after this many ms. Errors always wait for the user. */
+		/** Success without a result image closes itself after this many ms. Errors always wait. */
 		autoCloseMs?: number;
 	} = $props();
 
 	$effect(() => {
-		if (status !== 'success') return;
+		if (status !== 'success' || resultSrc) return; // let the user inspect the scan
 		const t = setTimeout(onclose, autoCloseMs);
 		return () => clearTimeout(t);
 	});
@@ -44,39 +46,41 @@
 	aria-modal="true"
 	aria-label="Photo scan"
 >
-	<!-- The wrapper hugs the image so the beam, grid and brackets cover the entire photo -->
+	<!-- shrink-0 keeps the frame the exact size of the image so brackets sit on its real corners -->
 	<div
-		class="frame relative max-h-[65dvh] max-w-full overflow-hidden rounded-xl ring-2 transition-shadow duration-500
+		class="frame relative max-h-[65dvh] max-w-full shrink-0 overflow-hidden rounded-xl ring-2 transition-shadow duration-500
 			{status === 'success'
 			? 'shadow-[0_0_40px_-4px_rgba(34,197,94,0.6)] ring-green-500'
 			: status === 'error'
 				? 'shadow-[0_0_40px_-4px_rgba(239,68,68,0.6)] ring-red-500'
 				: 'shadow-[0_0_40px_-8px_rgba(239,68,68,0.7)] ring-red-500/60'}"
 	>
-		<img
-			{src}
-			alt="Photo being scanned"
-			class="block max-h-[65dvh] w-auto max-w-full select-none"
-		/>
+		{#key resultSrc ?? src}
+			<img
+				src={resultSrc ?? src}
+				alt={resultSrc ? 'Scanned document' : 'Photo being scanned'}
+				class="block max-h-[65dvh] w-auto max-w-full select-none {resultSrc ? 'bg-white' : ''}"
+			/>
+		{/key}
 
-		<!-- Grid -->
-		<div class="grid-layer pointer-events-none absolute inset-0"></div>
+		<!-- Scanning effects only while scanning or on the raw photo -->
+		{#if !resultSrc}
+			<div class="grid-layer pointer-events-none absolute inset-0"></div>
 
-		<!-- Corner brackets -->
-		<span class="corner top-2 left-2 rounded-tl-lg border-t-2 border-l-2"></span>
-		<span class="corner top-2 right-2 rounded-tr-lg border-t-2 border-r-2"></span>
-		<span class="corner bottom-2 left-2 rounded-bl-lg border-b-2 border-l-2"></span>
-		<span class="corner right-2 bottom-2 rounded-br-lg border-r-2 border-b-2"></span>
+			<span class="corner top-2 left-2 rounded-tl-lg border-t-2 border-l-2"></span>
+			<span class="corner top-2 right-2 rounded-tr-lg border-t-2 border-r-2"></span>
+			<span class="corner bottom-2 left-2 rounded-bl-lg border-b-2 border-l-2"></span>
+			<span class="corner right-2 bottom-2 rounded-br-lg border-r-2 border-b-2"></span>
+		{/if}
 
-		<!-- Sweeping beam -->
 		{#if status === 'scanning'}
 			<div class="pointer-events-none absolute inset-0 overflow-hidden">
 				<div class="beam"></div>
 			</div>
 		{/if}
 
-		<!-- Result tint -->
-		{#if status !== 'scanning'}
+		<!-- Result tint: skipped when the scanned document is on screen -->
+		{#if status === 'error' || (status === 'success' && !resultSrc)}
 			<div
 				class="pointer-events-none absolute inset-0 flex items-center justify-center {status ===
 				'success'
@@ -96,7 +100,7 @@
 	<div class="text-center" role="status" aria-live="polite">
 		<p class="text-lg font-semibold text-white">{title}</p>
 		{#if subtitle}
-			<p class="mt-1 max-w-xs text-sm text-white/70">{subtitle}</p>
+			<p class="mt-1 max-w-xs text-base text-white/90">{subtitle}</p>
 		{/if}
 	</div>
 
@@ -109,7 +113,13 @@
 			Close
 		</button>
 	{:else if status === 'success'}
-		<button type="button" onclick={onclose} class="text-sm font-medium text-white/70 underline">
+		<button
+			type="button"
+			onclick={onclose}
+			class={resultSrc
+				? 'rounded-xl bg-white px-8 py-3 text-sm font-semibold text-gray-900 active:bg-gray-200'
+				: 'text-sm font-medium text-white/70 underline'}
+		>
 			Done
 		</button>
 	{/if}
@@ -124,11 +134,13 @@
 		mix-blend-mode: overlay;
 	}
 
+	/* Red-tinted brackets with a glow so they read as part of the scanner, not stray white marks */
 	.corner {
 		position: absolute;
 		width: 1.75rem;
 		height: 1.75rem;
-		border-color: rgb(255 255 255 / 0.9);
+		border-color: rgb(254 202 202);
+		filter: drop-shadow(0 0 4px rgb(239 68 68 / 0.8));
 		pointer-events: none;
 	}
 
@@ -170,10 +182,10 @@
 		}
 	}
 
+	/* Slow the beam down instead of freezing it, so it still shows on devices with reduced motion */
 	@media (prefers-reduced-motion: reduce) {
 		.beam {
-			animation: none;
-			transform: translateY(100%);
+			animation-duration: 3.6s;
 		}
 		:global(.pop) {
 			animation: none;

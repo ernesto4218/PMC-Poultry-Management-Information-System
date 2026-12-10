@@ -8,6 +8,8 @@ node_modules
 /.svelte-kit
 /build
 .uploads
+/uploads
+/.uploads
 
 # OS
 .DS_Store
