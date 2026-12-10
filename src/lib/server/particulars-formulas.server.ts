@@ -777,7 +777,7 @@ export function registerParticularsFormulas() {
 			throw new Error('Missing "code" parameter (farm code).');
 		}
 
-		const value = roundUpTo1(((((5.3 * farm.volume) / 1000) * 3.8) / 100) * 2);
+		const value = Math.round(((((5.3 * farm.volume) / 1000) * 3.8) / 100) * 2);
 
 		if (!Number.isFinite(value) || value < 0) {
 			throw new Error(`Invalid volume for farm code "${code}".`);
