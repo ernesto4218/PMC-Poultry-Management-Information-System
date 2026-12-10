@@ -9,6 +9,7 @@ RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
     BETTER_AUTH_SECRET="build-only-placeholder-0123456789abcdef" \
     BETTER_AUTH_URL="http://localhost:3000" \
     PUBLIC_MAPBOX_TOKEN="$PUBLIC_MAPBOX_TOKEN" \
+    OPENAI_API_KEY="build-only-placeholder-0123456789abcdef" \
     UPLOAD_DIR="/app/uploads" \
     npm run build
 RUN npm prune --omit=dev
