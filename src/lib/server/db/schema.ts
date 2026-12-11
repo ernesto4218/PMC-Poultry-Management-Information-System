@@ -25,6 +25,7 @@ import { driverStatuses } from '#lib/types/drivers.ts';
 import { truckStatuses } from '#lib/types/trucks.ts';
 import { user } from './auth.schema';
 import type { ChecklistData } from '#lib/types/checklist.ts';
+import { relations } from 'drizzle-orm';
 
 export type MedicationReportSnapshot = {
 	schemaVersion: 1 | 2;
@@ -1161,4 +1162,36 @@ export const checklistDraft = mysqlTable(
 	]
 );
 
+export const farmValidator = mysqlTable(
+	'farm_validator',
+	{
+		id: varchar('id', { length: 36 }).primaryKey(),
+		farmId: varchar('farm_id', { length: 36 })
+			.notNull()
+			.references(() => farm.id, { onDelete: 'cascade' }),
+		userId: varchar('user_id', { length: 36 })
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		createdAt: timestamp('created_at').defaultNow().notNull()
+	},
+	(t) => [
+		uniqueIndex('farm_validator_user_unique').on(t.userId),
+		index('farm_validator_farm_idx').on(t.farmId)
+	]
+);
+
+export const farmRelations = relations(farm, ({ many }) => ({
+	validators: many(farmValidator)
+}));
+
+export const farmValidatorRelations = relations(farmValidator, ({ one }) => ({
+	farm: one(farm, {
+		fields: [farmValidator.farmId],
+		references: [farm.id]
+	}),
+	user: one(user, {
+		fields: [farmValidator.userId],
+		references: [user.id]
+	})
+}));
 export * from './auth.schema';

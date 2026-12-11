@@ -1,13 +1,16 @@
+import type { Account } from './accounts';
+
 export interface Farm {
 	id: string;
-	name: string; // Farm name
-	code: string; // Farm code
-	address: string; // Address
+	name: string;
+	code: string;
+	address: string;
 	type: string;
 	staff: number;
 	brooding: number;
-	volume: number; // Volume
+	volume: number;
 	particularsMemoryId: string | null;
+	validatorCount: number | null;
 }
 
 export const farmTypes = ['CON', 'CCS'];
@@ -22,10 +25,22 @@ export const emptyFarmForm = (): FarmForm => ({
 	volume: 0,
 	staff: 0,
 	brooding: 0,
-	particularsMemoryId: ''
+	particularsMemoryId: '',
+	validatorCount: 0
 });
 
 export const farmToForm = (farm: Farm): FarmForm => {
 	const { id: _id, ...rest } = farm;
 	return { ...rest };
+};
+
+export type FarmAssignment = {
+	farmId: string;
+	farmName: string;
+	farmCode: string;
+	farmType: string;
+};
+
+export type ValidatorAccount = Account & {
+	farm: FarmAssignment | null;
 };

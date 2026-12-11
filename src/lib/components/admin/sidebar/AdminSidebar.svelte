@@ -43,7 +43,9 @@
 		Route,
 		ShoppingBag,
 		ClipboardCheck,
-		Users
+		Users,
+		UserShield,
+		UsersCollaborationIcon
 	} from '@lucide/svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -172,19 +174,27 @@
 				{ title: 'GPS Tracking', url: '/admin/gps-tracking', icon: MapPin }
 			]
 		},
-		// {
-		// 	label: 'Budget & Finance',
-		// 	items: [
-		// 		{ title: 'Budget Tracking', url: '/admin/budget/tracking', icon: Wallet },
-		// 		{ title: 'Budget Generator', url: '/admin/budget/generator', icon: Calculator },
-		// 		{ title: 'Expenses & Feeds Cost', url: '/admin/budget/expenses', icon: Receipt },
-		// 		{ title: 'Cycle Costing Reports', url: '/admin/budget/reports', icon: TrendingUp }
-		// 	]
-		// },
+		{
+			label: 'Teams',
+			items: [
+				{
+					title: 'Team Accounts',
+					url: '/admin/accounts',
+					icon: UserPlus,
+					children: [
+						{ title: 'Accounts', url: '/admin/accounts', icon: Users },
+						{ title: 'Validators', url: '/admin/accounts/validators', icon: UserShield },
+						{ title: 'Managers', url: '/admin/accounts/managers', icon: UsersCollaborationIcon },
+						{ title: 'Users', url: '/admin/accounts/users', icon: User }
+						// { title: 'Reports', url: '/admin/budget-placement/reports', icon: Newspaper }
+					]
+				}
+			]
+		},
+
 		{
 			label: 'System',
 			items: [
-				{ title: 'Accounts', url: '/admin/accounts', icon: Users },
 				{ title: 'Settings', url: '/admin/settings', icon: Settings },
 				{ title: 'Help & Support', url: '/admin/support', icon: ShieldQuestionMark }
 			]

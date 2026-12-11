@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm';
 import { mysqlTable, varchar, text, timestamp, boolean, index } from 'drizzle-orm/mysql-core';
+import { farmValidator } from './schema';
 
 export const user = mysqlTable('user', {
 	id: varchar('id', { length: 36 }).primaryKey(),
@@ -79,7 +80,8 @@ export const verification = mysqlTable(
 
 export const userRelations = relations(user, ({ many }) => ({
 	sessions: many(session),
-	accounts: many(account)
+	accounts: many(account),
+	farmAssignments: many(farmValidator)
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({

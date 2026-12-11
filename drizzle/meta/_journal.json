@@ -281,6 +281,20 @@
       "when": 1796884049534,
       "tag": "0039_wakeful_silver_surfer",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "5",
+      "when": 1796973103854,
+      "tag": "0040_lovely_stone_men",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "5",
+      "when": 1796974090170,
+      "tag": "0041_amused_bloodscream",
+      "breakpoints": true
     }
   ]
 }

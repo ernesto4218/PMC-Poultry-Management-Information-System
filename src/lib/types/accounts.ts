@@ -1,6 +1,6 @@
 export const userRoles = ['Admin', 'Manager', 'User', 'Validator'] as const;
 export const DEF_PASS = '@OMGPMC2027';
-export const DEF_EMAIL_EXT = '@pmc.com';
+export const DEF_EMAIL_EXT = '@putingmanokcorp.com';
 export type UserRole = (typeof userRoles)[number];
 
 export type Account = {
