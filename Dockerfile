@@ -3,7 +3,18 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build
+ARG PUBLIC_MAPBOX_TOKEN=placeholder
+
+RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
+    UPLOAD_DIR="./uploads" \
+    OPENAI_API_KEY="build-placeholder" \
+    USE_LOCAL_TEST_PHOTO="false" \
+    LOCAL_TEST_PHOTO="none" \
+    ORIGIN="http://localhost:3000" \
+    BETTER_AUTH_SECRET="build-placeholder-build-placeholder-32" \
+    BETTER_AUTH_URL="http://localhost:3000" \
+    PUBLIC_MAPBOX_TOKEN="$PUBLIC_MAPBOX_TOKEN" \
+    npm run build
 RUN npm prune --omit=dev
 
 FROM node:22-alpine
