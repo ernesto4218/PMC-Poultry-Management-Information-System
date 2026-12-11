@@ -11,6 +11,8 @@ RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
     PUBLIC_MAPBOX_TOKEN="$PUBLIC_MAPBOX_TOKEN" \
     OPENAI_API_KEY="build-only-placeholder-0123456789abcdef" \
     UPLOAD_DIR="/app/uploads" \
+    USE_LOCAL_TEST_PHOTO="false" \
+    LOCAL_TEST_PHOTO="" \
     npm run build
 RUN npm prune --omit=dev
 
