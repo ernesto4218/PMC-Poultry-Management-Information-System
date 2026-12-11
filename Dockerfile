@@ -4,7 +4,6 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run db:migrate
 RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
     ORIGIN="http://localhost:3000" \
     BETTER_AUTH_SECRET="build-only-placeholder-0123456789abcdef" \
@@ -16,6 +15,7 @@ RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
     LOCAL_TEST_PHOTO="" \
     npm run build
 RUN npm prune --omit=dev
+RUN npm run db:migrate
 
 FROM node:22-alpine
 WORKDIR /app
