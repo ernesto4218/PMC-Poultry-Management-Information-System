@@ -255,6 +255,6 @@ export const actions: Actions = {
 			.set({ data: next, updatedAt: new Date() })
 			.where(eq(checklistDraft.id, row.id));
 
-		redirect(303, `/submissions?id=${row.id}&saved=1`);
+		redirect(303, `/validator/submissions?id=${row.id}&saved=1`);
 	}
 };

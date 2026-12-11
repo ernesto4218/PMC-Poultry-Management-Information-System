@@ -6,7 +6,7 @@ import {
 	particulars_memory,
 	particulars_memory_item
 } from '#lib/server/db/schema.ts';
-import { eq, or, sql, like, inArray } from 'drizzle-orm';
+import { eq, or, sql, like, inArray, asc } from 'drizzle-orm';
 import type { Farm } from '#lib/types/farms.ts';
 import { ChickBatchService } from './chick-batches.services';
 
@@ -211,5 +211,11 @@ export class FarmService {
 			...memory,
 			items: items.map((i) => ({ ...i.item, particular: i.particular }))
 		};
+	}
+
+	static async getAllFarmNames(): Promise<string[]> {
+		const rows = await db.select({ name: farm.name }).from(farm).orderBy(asc(farm.name));
+
+		return rows.map((r) => r.name);
 	}
 }

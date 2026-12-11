@@ -15,7 +15,8 @@
 		Camera,
 		ChevronRight,
 		UserCircle,
-		FileText
+		FileText,
+		SquareCheckBig
 	} from '@lucide/svelte';
 	import PhotoScanOverlay from '#lib/components/validator/photo-scan-overlay.svelte';
 
@@ -27,7 +28,7 @@
 			label: 'Overview',
 			items: [
 				{ title: 'Dashboard', url: '/validator', icon: LayoutDashboard, exact: true },
-				{ title: 'Submissions', url: '/validator/submissions', icon: ChartNoAxesCombined },
+				{ title: 'Submissions', url: '/validator/submissions', icon: SquareCheckBig },
 				{ title: 'Account', url: '/validator/profile', icon: UserCircle },
 				{ title: 'Reports', url: '/validator/reports', icon: FileText }
 			]
@@ -79,9 +80,9 @@
 		const target = scan?.reviewUrl;
 		console.log('target ', target);
 		closeScan();
-		// if (target) {
-		// 	await goto(target);
-		// }
+		if (target) {
+			await goto(target);
+		}
 	}
 
 	// ---- Camera (capture + preview + retake all live in camera-capture.svelte) ----
@@ -120,7 +121,7 @@
 				body?.extraction?.status === 'success' || body?.extraction?.status === 'partial_success';
 
 			const reviewUrl =
-				hasChecklist && body?.id ? `/validator/submissions?id=${body.id}` : undefined;
+				hasChecklist && body?.id ? `/validator/submissions?id=${body.draftId}` : undefined;
 
 			setScan(
 				'success',

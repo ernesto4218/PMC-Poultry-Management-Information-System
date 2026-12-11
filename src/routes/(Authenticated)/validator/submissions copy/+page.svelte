@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import type { PageProps } from './$types';
 	import { Button, buttonVariants } from '#lib/components/ui/button/index.js';
 	import { Input } from '#lib/components/ui/input/index.js';
@@ -12,6 +12,7 @@
 	import * as Alert from '#lib/components/ui/alert/index.js';
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { toast } from 'svelte-sonner';
 
 	let { data, form }: PageProps = $props();
 
@@ -145,6 +146,49 @@
 		o.ownerName || o.ownerEmail || 'Unknown user';
 
 	const justSaved = $derived(page.url.searchParams.get('saved') === '1');
+	let showSkeleton = $state(false);
+	let skeletonTimer: ReturnType<typeof setTimeout> | undefined;
+
+	$effect(() => {
+		if (navigating.to) {
+			skeletonTimer = setTimeout(() => (showSkeleton = true), 120);
+		} else {
+			clearTimeout(skeletonTimer);
+			showSkeleton = false;
+		}
+		return () => clearTimeout(skeletonTimer);
+	});
+
+	// Show a success toast once when arriving from a save
+	let savedAnnounced = false;
+	$effect(() => {
+		if (justSaved && !savedAnnounced) {
+			savedAnnounced = true;
+			toast.success('Changes saved');
+		} else if (!justSaved) {
+			savedAnnounced = false;
+		}
+	});
+
+	// Show server validation errors as a toast (deduped by signature)
+	let lastErrorsSig = '';
+	$effect(() => {
+		const errs = data.selected?.errors ?? [];
+		const sig = errs.map((e: any) => `${e.field}:${e.issue}`).join('|');
+		if (errs.length > 0 && sig !== lastErrorsSig) {
+			lastErrorsSig = sig;
+			toast.error('Check these fields', {
+				description: errs.map((e: any) => `${e.field}: ${e.issue}`).join(' • ')
+			});
+		} else if (errs.length === 0) {
+			lastErrorsSig = '';
+		}
+	});
+
+	const currentStatus = $derived(
+		//@ts-ignore
+		(navigating.to?.searchParams.get('status') ?? data.status) as typeof data.status
+	);
 </script>
 
 <!-- Draft / Submitted pill -->
@@ -425,34 +469,23 @@
 						</Card.Content>
 					</Card.Root>
 
-					{#if justSaved && !editing}
-						<Alert.Root class="mb-4 border-green-200 bg-green-50 text-green-800">
-							<Alert.Title>Changes saved</Alert.Title>
-						</Alert.Root>
-					{/if}
-
-					{#if sel.errors && sel.errors.length > 0}
-						<Alert.Root variant="destructive" class="mb-4">
-							<Alert.Title>Check these fields</Alert.Title>
-							<Alert.Description>
-								<ul class="ml-4 list-disc space-y-0.5">
-									{#each sel.errors as err}
-										<li><span class="font-medium">{err.field}:</span> {err.issue}</li>
-									{/each}
-								</ul>
-							</Alert.Description>
-						</Alert.Root>
-					{/if}
-
 					<form
 						method="POST"
 						action="?/update"
 						class="space-y-5"
 						use:enhance={() => {
 							busy = true;
-							return async ({ update }) => {
+							return async ({ update, result }) => {
 								await update({ reset: false });
 								busy = false;
+								if (result.type === 'failure') {
+									const errs = (result.data as any)?.errors ?? [];
+									if (errs.length) {
+										toast.error('Check these fields', {
+											description: errs.map((e: any) => `${e.field}: ${e.issue}`).join(' • ')
+										});
+									}
+								}
 							};
 						}}
 					>
@@ -571,12 +604,6 @@
 								class="sticky bottom-3 z-10 rounded-xl border bg-background/95 shadow-lg backdrop-blur"
 							>
 								<div class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-									<p
-										class="min-w-0 truncate text-sm font-medium text-destructive"
-										aria-live="polite"
-									>
-										{form?.error ?? ''}
-									</p>
 									<div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
 										<Button
 											href={link({ id: sel.id })}

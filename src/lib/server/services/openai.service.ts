@@ -2,6 +2,7 @@ import { GROW_OUT_CHECKLIST_PROMPT } from '#lib/types/growoutchecklistmap.ts';
 import { error } from '@sveltejs/kit';
 import { OPENAI_API_KEY } from '$app/env/private';
 import type { ChecklistExtractionResult } from '#lib/types/checklist.ts';
+import { FarmService } from './farm.services';
 
 export async function extractGrowOutChecklist(
 	imageBuffer: Buffer,
@@ -11,6 +12,7 @@ export async function extractGrowOutChecklist(
 	if (!apiKey) throw error(500, 'OPENAI_API_KEY is not configured');
 
 	const dataUrl = `data:${mimeType};base64,${imageBuffer.toString('base64')}`;
+	const farmnames = await FarmService.getAllFarmNames();
 
 	const response = await fetch('https://api.openai.com/v1/chat/completions', {
 		method: 'POST',
@@ -24,7 +26,11 @@ export async function extractGrowOutChecklist(
 			response_format: { type: 'json_object' },
 			max_tokens: 4096,
 			messages: [
-				{ role: 'system', content: GROW_OUT_CHECKLIST_PROMPT },
+				{
+					role: 'system',
+					content:
+						GROW_OUT_CHECKLIST_PROMPT + ' Use this as farm reference for farm names: ' + farmnames
+				},
 				{
 					role: 'user',
 					content: [

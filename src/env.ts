@@ -4,6 +4,8 @@ export const variables = defineEnvVars({
 	DATABASE_URL: { description: 'The database connection string.' },
 	UPLOAD_DIR: { description: 'Uploaded photos by the users directory' },
 	OPENAI_API_KEY: { description: 'Open api key' },
+	USE_LOCAL_TEST_PHOTO: { description: '' },
+	LOCAL_TEST_PHOTO: { description: '' },
 	ORIGIN: {
 		description: 'The app origin (base URL), e.g. `http://localhost:5173`.'
 	},

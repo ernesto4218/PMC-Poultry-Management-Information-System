@@ -4,27 +4,52 @@ import { extractGrowOutChecklist } from '#lib/server/services/openai.service.ts'
 import { json, error } from '@sveltejs/kit';
 import { ChecklistDraftService } from '#lib/server/services/checklist-draft.service.ts';
 import type { ChecklistExtractionResult } from '#lib/types/checklist.ts';
+import { USE_LOCAL_TEST_PHOTO, LOCAL_TEST_PHOTO } from '$app/env/private';
+import { readFile } from 'node:fs/promises';
+import { basename, resolve } from 'node:path';
+
+const USE_LOCAL = USE_LOCAL_TEST_PHOTO === 'true';
+const LOCAL_PHOTO_PATH = LOCAL_TEST_PHOTO ? resolve(process.cwd(), LOCAL_TEST_PHOTO) : null;
+
+async function getInputFile(form: FormData): Promise<File> {
+	// ── Test mode: read a file off disk ────────────────────────────────────
+	if (USE_LOCAL) {
+		if (!LOCAL_PHOTO_PATH)
+			throw error(500, 'USE_LOCAL_TEST_PHOTO is on but LOCAL_TEST_PHOTO is unset.');
+		let buf: Buffer;
+		try {
+			buf = await readFile(LOCAL_PHOTO_PATH);
+		} catch (e) {
+			console.error('Local test photo read failed:', e);
+			throw error(500, 'Local test photo not found.');
+		}
+		return new File([new Uint8Array(buf)], basename(LOCAL_PHOTO_PATH), { type: 'image/jpeg' });
+	}
+
+	// ── Normal mode: use the uploaded file ─────────────────────────────────
+	const file = form.get('file');
+	if (!(file instanceof File)) throw error(400, 'Missing file');
+	return file;
+}
 
 export async function POST({ request, locals, url }) {
 	if (!locals.user) throw error(401, 'Not signed in');
 
 	const form = await request.formData();
-	const file = form.get('file');
-	if (!(file instanceof File)) throw error(400, 'Missing file');
+	const file = await getInputFile(form);
+	const fileBuffer = Buffer.from(await file.arrayBuffer());
 
 	const mode: ScanMode = form.get('mode') === 'bw' ? 'bw' : 'color';
-
-	// Optional: client can opt out of AI analysis (?analyze=false) to save cost
 	const shouldAnalyze = url.searchParams.get('analyze') !== 'false';
 
-	// ── 1. Scan the uploaded photo ───────────────────────────────────────────
+	// ── 1. Scan ─────────────────────────────────────────────────────────────
 	let scannedFile: File;
 	let scannedBuffer: Buffer;
 	let detected = false;
 	let draftId: string | null = null;
 
 	try {
-		const scan = await scanDocument(Buffer.from(await file.arrayBuffer()), { mode });
+		const scan = await scanDocument(fileBuffer, { mode });
 		detected = scan.detected;
 		scannedBuffer = scan.buffer;
 		scannedFile = new File([new Uint8Array(scan.buffer)], `scan_${Date.now()}.jpg`, {
@@ -35,7 +60,7 @@ export async function POST({ request, locals, url }) {
 		throw error(422, 'Could not process the document. Try retaking the photo.');
 	}
 
-	// ── 2. Forward the scanned image to ChatGPT ──────────────────────────────
+	// ── 2. AI extraction ────────────────────────────────────────────────────
 	let extraction: ChecklistExtractionResult | null = null;
 
 	if (shouldAnalyze) {
@@ -54,7 +79,6 @@ export async function POST({ request, locals, url }) {
 				throw error(422, 'Uploaded image is not a GROW OUT CHECKLIST form.');
 			}
 
-			// Downgrade non-WRONG_FORM extraction errors so the user can still review/enter manually
 			extraction = {
 				status: 'partial_success',
 				data: extraction.data ?? null,
@@ -71,7 +95,7 @@ export async function POST({ request, locals, url }) {
 		}
 	}
 
-	// ── 3. Persist the scanned photo ─────────────────────────────────────────
+	// ── 3. Persist ──────────────────────────────────────────────────────────
 	try {
 		const result = await PhotoService.create({
 			userId: locals.user.id,
@@ -84,10 +108,6 @@ export async function POST({ request, locals, url }) {
 			capturedAt: new Date(String(form.get('capturedAt')))
 		});
 
-		console.log('Result ', result);
-		console.log('detected ', detected);
-		console.log('extraction ', JSON.stringify(extraction, null, 1));
-
 		if (extraction) {
 			const draft = await ChecklistDraftService.createFromExtraction(
 				result.id,
@@ -97,17 +117,8 @@ export async function POST({ request, locals, url }) {
 			draftId = draft.id;
 		}
 
-		return json(
-			{
-				...result,
-				detected,
-				extraction,
-				draftId
-			},
-			{ status: 201 }
-		);
+		return json({ ...result, detected, extraction, draftId }, { status: 201 });
 	} catch (e) {
-		console.error('Step 3 failed:', e);
 		console.error('Step 3 failed (PhotoService / ChecklistDraftService):', e);
 		throw error(400, e instanceof Error ? e.message : 'Upload failed');
 	}

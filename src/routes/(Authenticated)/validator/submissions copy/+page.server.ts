@@ -225,7 +225,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 };
 
 export const actions: Actions = {
-	update: async ({ request, locals, params }) => {
+	update: async ({ request, locals }) => {
 		const me = currentUser(locals);
 		const form = await request.formData();
 
@@ -255,6 +255,6 @@ export const actions: Actions = {
 			.set({ data: next, updatedAt: new Date() })
 			.where(eq(checklistDraft.id, row.id));
 
-		redirect(303, `/validator/submissions/${params.id}/review?saved=1`);
+		redirect(303, `/validator/submissions?id=${row.id}&saved=1`);
 	}
 };
