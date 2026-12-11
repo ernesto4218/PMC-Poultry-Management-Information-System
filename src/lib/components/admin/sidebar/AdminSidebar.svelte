@@ -237,7 +237,7 @@
 				</div>
 
 				<div class="flex flex-col group-data-[collapsible=icon]:hidden">
-					<div class="text-sm font-bold tracking-wider text-red-950 uppercase">PMC PMIS</div>
+					<div class="text-sm font-bold tracking-wider text-red-950 uppercase">PMC PMIS V1.0</div>
 					<div class="flex items-center gap-1.5">
 						<span class="inline-block size-2 animate-pulse rounded-full bg-amber-500"></span>
 						<span class="text-[0.65rem] font-semibold tracking-widest text-amber-700 uppercase">
