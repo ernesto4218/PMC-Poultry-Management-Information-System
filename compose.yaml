@@ -56,6 +56,8 @@ services:
       ADMINER_DEFAULT_SERVER: db
     expose:
       - '8080'
+    labels:
+      - 'traefik.docker.network=dokploy-network'
     networks:
       - default
       - dokploy-network
