@@ -54,10 +54,11 @@ services:
     restart: unless-stopped
     environment:
       ADMINER_DEFAULT_SERVER: db
-    ports:
-      - '127.0.0.1:8080:8080'
+    expose:
+      - '8080'
     networks:
       - default
+      - dokploy-network
     mem_limit: 64m
 
 networks:
