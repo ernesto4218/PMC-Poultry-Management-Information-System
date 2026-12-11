@@ -15,7 +15,6 @@ RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
     BETTER_AUTH_URL="http://localhost:3000" \
     PUBLIC_MAPBOX_TOKEN="$PUBLIC_MAPBOX_TOKEN" \
     npm run build
-RUN npm prune --omit=dev
 
 FROM node:22-alpine
 WORKDIR /app
