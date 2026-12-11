@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
+RUN npm run db:generate
 RUN DATABASE_URL="mysql://user:pass@localhost:3306/db" \
     ORIGIN="http://localhost:3000" \
     BETTER_AUTH_SECRET="build-only-placeholder-0123456789abcdef" \
