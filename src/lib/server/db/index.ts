@@ -11,6 +11,7 @@ const client =
 	globalForDb.__dbPool ??
 	mysql.createPool({
 		uri: DATABASE_URL,
+		allowPublicKeyRetrieval: true,
 		connectionLimit: 5,
 		waitForConnections: true,
 		queueLimit: 0,
