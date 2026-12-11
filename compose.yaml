@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      ORIGIN: https://pmcpmis.sys4dev.site
+      ORIGIN: https://poultry.putingmanokcorp.com
       DB_HOST: db
       UPLOAD_DIR: /app/uploads
       AVATAR_DIR: /app/uploads/avatars
@@ -19,6 +19,9 @@ services:
       - '127.0.0.1:4000:3000'
     volumes:
       - uploads:/app/uploads
+    networks:
+      - default
+      - dokploy-network
     mem_limit: 512m
 
   db:
@@ -36,9 +39,12 @@ services:
     volumes:
       - mysqldata:/var/lib/mysql
     healthcheck:
-      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost']
+      test: ['CMD', 'mysqladmin', 'ping', '-h', 'localhost', '-u', 'root', '-p${DB_ROOT_PASSWORD}']
       interval: 10s
+      timeout: 5s
       retries: 10
+    networks:
+      - default
     mem_limit: 768m
     ports:
       - '127.0.0.1:3307:3306'
@@ -50,7 +56,10 @@ services:
       ADMINER_DEFAULT_SERVER: db
     ports:
       - '127.0.0.1:8080:8080'
+    networks:
+      - default
     mem_limit: 64m
+
 networks:
   dokploy-network:
     external: true
