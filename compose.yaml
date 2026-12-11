@@ -57,7 +57,12 @@ services:
     expose:
       - '8080'
     labels:
+      - 'traefik.enable=true'
       - 'traefik.docker.network=dokploy-network'
+      - 'traefik.http.routers.adminer-poultry.rule=Host(`db-poultry.putingmanokcorp.com`)'
+      - 'traefik.http.routers.adminer-poultry.entrypoints=websecure'
+      - 'traefik.http.routers.adminer-poultry.tls.certresolver=letsencrypt'
+      - 'traefik.http.services.adminer-poultry.loadbalancer.server.port=8080'
     networks:
       - default
       - dokploy-network
