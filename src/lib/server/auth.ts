@@ -33,5 +33,9 @@ export const auth = betterAuth({
 				input: false
 			}
 		}
+	},
+	session: {
+		// Option A: Increase the freshness window (e.g., 7 days in seconds)
+		freshAge: 60 * 60 * 24 * 7
 	}
 });

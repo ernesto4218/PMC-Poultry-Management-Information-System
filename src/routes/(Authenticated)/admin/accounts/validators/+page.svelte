@@ -54,7 +54,7 @@
 	async function handleSave(farmId: string | null) {
 		if (!selectedValidator) return;
 
-		const res = await fetch(`/api/validator/${selectedValidator.id}/farm`, {
+		const res = await fetch(`/api/validator/${selectedValidator.id}/farms`, {
 			method: 'PUT',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ farmId })

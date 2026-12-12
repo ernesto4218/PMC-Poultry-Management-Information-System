@@ -1,5 +1,7 @@
 FROM node:22-alpine AS build
 WORKDIR /app
+# git is needed at build time so vite.config.ts can read the commit history
+RUN apk add --no-cache git && git config --global --add safe.directory /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
